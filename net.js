@@ -39,12 +39,13 @@ function attempt(code, g) {
 }
 function retry(code, g) { status('عم نحاول نتصل...'); setTimeout(() => { if (g === gen) attempt(code, g); }, 800 + Math.random() * 1800); }
 const inp = document.getElementById('code'), get = k => { try { return localStorage.getItem(k); } catch { return null; } };
-inp.value = get('hara-code') || ''; inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 6); };
-document.getElementById('newCode').onclick = () => { inp.value = String(100000 + Math.floor(Math.random() * 900000)); document.getElementById('stat').textContent = 'اعطي أصحابك هاد الرمز: ' + inp.value; };
+const fromLink = (location.hash.match(/^#(\d{4,6})$/) || [])[1]; const mk = () => String(100000 + Math.floor(Math.random() * 900000)); inp.value = fromLink || get('hara-code') || mk(); // رمز الغرفة جاي من رابط الدعوة، أو رمز جديد inp.oninput = () => { inp.value = inp.value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\D/g, '').slice(0, 6); };
+document.getElementById('newCode').onclick = () => { inp.value = mk(); document.getElementById('stat').textContent = 'هاي غرفة جديدة. ابعت الدعوة لأصحابك'; };
 window.Hara = {
-  code: '',
+  code: '', on: () => !Hara.code || isHub || !!hub,
+  async invite() { const c = Hara.code || inp.value.trim(); if (c.length < 4) return; const url = location.origin + location.pathname + '#' + c, say = t => { document.getElementById('stat').textContent = t; }; try { if (navigator.share) return await navigator.share({ title: 'مطعم الحارة', text: 'تعال نلعب سوا بنفس المطعم. رمز الغرفة ' + c, url }); await navigator.clipboard.writeText(url); say('انتسخ الرابط، ابعته لأصحابك'); } catch (e) { if (e && e.name !== 'AbortError') say('ابعت لأصحابك رمز الغرفة: ' + c); } },
   start: async () => { try { const r = await fetch('start.json'); return r.ok ? await r.json() : null; } catch { return null; } },
-  async join() { const c = inp.value.trim(); try { localStorage.setItem('hara-code', c); } catch { } this.code = c.length >= 4 ? c : ''; if (!this.code) return; document.getElementById('stat').textContent = 'عم نتصل بالغرفة...'; await Promise.race([attempt(this.code, ++gen), new Promise(r => setTimeout(r, 12000))]); }
+  async join() { if (inp.value.trim().length < 4) inp.value = mk(); const c = inp.value.trim(); try { localStorage.setItem('hara-code', c); } catch { } this.code = c.length >= 4 ? c : ''; if (!this.code) return; document.getElementById('stat').textContent = 'عم نتصل بالغرفة...'; await Promise.race([attempt(this.code, ++gen), new Promise(r => setTimeout(r, 12000))]); }
 };
 window.claude = { use: async n => n === 'room' ? room : null };
 addEventListener('pagehide', () => { const o = JSON.stringify({ i: me, bye: 1 }); if (isHub) links.forEach(c => out(c, o)); else if (hub) out(hub, o); try { pj && pj.destroy(); } catch { } });
@@ -52,6 +53,7 @@ addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
 // تطبيق على الشاشة
 const alone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone;
 if (alone) document.getElementById('fullB').hidden = true; else document.getElementById('install').hidden = !matchMedia('(pointer: coarse)').matches;
+document.getElementById('invite').onclick = () => Hara.invite();
 document.getElementById('install').onclick = () => { document.getElementById('how').hidden = false; }; document.getElementById('howOk').onclick = () => { document.getElementById('how').hidden = true; };
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
 }

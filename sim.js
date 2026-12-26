@@ -1,80 +1,112 @@
 // قواعد اللعبة: بيانات + محاكاة. لا يوجد رسم هنا. اللاعب المضيف فقط يشغّل step().
-const ST = ['fry', 'board', 'oven', 'spit', 'grill', 'stove', 'coal'];
-const ST_NAME = ['قلّاية', 'طاولة تحضير', 'فرن حجر', 'سيخ شاورما', 'منقل فحم', 'غاز', 'ركن الأراجيل'];
+const ST = ['fry', 'board', 'oven', 'spit', 'grill', 'stove', 'coal', 'pizza', 'burger'];
+const ST_NAME = ['قلّاية', 'طاولة تحضير', 'فرن حجر', 'سيخ شاورما', 'منقل فحم', 'غاز', 'ركن الأراجيل', 'فرن البيتزا', 'صاج البرغر'];
 // t: ثواني الاستواء، w: مهلة قبل الحرق (0 = لا يحترق)
 const DISH = [
-  { n: 'فلافل', st: 0, t: 7, w: 9, p: 9, c: 2, u: 0 },
-  { n: 'حمص', st: 1, t: 5, w: 0, p: 8, c: 2, u: 0 },
-  { n: 'شاي بنعنع', st: 5, t: 5, w: 10, p: 7, c: 1, u: 80 },
-  { n: 'مناقيش', st: 2, t: 8, w: 7, p: 14, c: 3, u: 160 },
-  { n: 'شاورما', st: 3, t: 9, w: 9, p: 20, c: 5, u: 320 },
-  { n: 'كباب', st: 4, t: 10, w: 6, p: 27, c: 7, u: 600 },
-  { n: 'كنافة', st: 2, t: 11, w: 5, p: 34, c: 8, u: 1000 },
-  { n: 'مقلوبة', st: 5, t: 16, w: 8, p: 48, c: 12, u: 1700 },
-  { n: 'أرجيلة', st: 6, t: 8, w: 16, p: 22, c: 3, u: 260 }
+  { n: 'فلافل', st: 0, t: 7, w: 9, p: 9, u: 0 },
+  { n: 'حمص', st: 1, t: 5, w: 0, p: 9, u: 0 },
+  { n: 'شاي بنعنع', st: 5, t: 5, w: 10, p: 7, u: 160 },
+  { n: 'مناقيش', st: 2, t: 8, w: 7, p: 15, u: 520 },
+  { n: 'شاورما', st: 3, t: 9, w: 9, p: 23, u: 1300 },
+  { n: 'كباب', st: 4, t: 10, w: 6, p: 30, u: 2400 },
+  { n: 'كنافة', st: 2, t: 11, w: 5, p: 36, u: 3600 },
+  { n: 'مقلوبة', st: 5, t: 16, w: 8, p: 50, u: 5800 },
+  { n: 'أرجيلة', st: 6, t: 8, w: 16, p: 24, u: 950 },
+  { n: 'بطاطا مقلية', st: 0, t: 6, w: 8, p: 10, u: 240 },
+  { n: 'فتوش', st: 1, t: 6, w: 0, p: 13, u: 380 },
+  { n: 'عصير برتقال', st: 1, t: 4, w: 0, p: 12, u: 450 },
+  { n: 'قهوة عربية', st: 5, t: 6, w: 8, p: 11, u: 700 },
+  { n: 'كبة مقلية', st: 0, t: 9, w: 7, p: 25, u: 1700 },
+  { n: 'شيش طاووق', st: 4, t: 9, w: 7, p: 28, u: 2000 },
+  { n: 'مسخّن', st: 2, t: 12, w: 6, p: 40, u: 4400 },
+  { n: 'بقلاوة', st: 2, t: 10, w: 6, p: 33, u: 3000 },
+  { n: 'سمك مشوي', st: 4, t: 12, w: 6, p: 46, u: 5000 },
+  { n: 'منسف', st: 5, t: 18, w: 9, p: 68, u: 9000 },
+  { n: 'بيتزا مارغريتا', st: 7, t: 9, w: 7, p: 32, u: 1500 },
+  { n: 'بيتزا سجق', st: 7, t: 11, w: 6, p: 42, u: 2800 },
+  { n: 'بيتزا خضار', st: 7, t: 10, w: 7, p: 36, u: 2200 },
+  { n: 'بيتزا دجاج', st: 7, t: 12, w: 6, p: 46, u: 3800 },
+  { n: 'برغر لحمة', st: 8, t: 8, w: 7, p: 29, u: 1200 },
+  { n: 'تشيز برغر', st: 8, t: 9, w: 6, p: 36, u: 2100 },
+  { n: 'برغر دجاج', st: 8, t: 9, w: 7, p: 32, u: 1800 },
+  { n: 'دبل برغر', st: 8, t: 12, w: 6, p: 50, u: 4200 }
 ];
-// البضاعة عند التاجر: c سعر الوحدة، b كم وحدة بالصندوق
+// البضاعة عند التاجر: c سعر الوحدة، b كم وحدة بالصندوق، f طازة وبتخرب
 const GOODS = [
-  { n: 'حمص حب', c: 1, b: 5 }, { n: 'خضرة', c: 1, b: 5 }, { n: 'شاي ونعنع', c: 1, b: 5 }, { n: 'طحين', c: 1, b: 5 }, { n: 'جبنة وزعتر', c: 2, b: 5 },
-  { n: 'لحمة', c: 4, b: 5 }, { n: 'رز', c: 3, b: 5 }, { n: 'معسّل وفحم', c: 3, b: 5 }, { n: 'خروف', c: 45, b: 1 }
-];
+  { n: 'حمص حب', c: 1.4, b: 5 }, { n: 'خضرة', c: 1.4, b: 5, f: 1 }, { n: 'شاي ونعنع', c: 1.4, b: 5 }, { n: 'طحين', c: 1.4, b: 5 }, { n: 'جبنة وزعتر', c: 2.4, b: 5 },
+  { n: 'لحمة', c: 5, b: 5, f: 1 }, { n: 'رز', c: 3.4, b: 5 }, { n: 'معسّل وفحم', c: 4, b: 5 }, { n: 'خروف', c: 55, b: 1 },
+  { n: 'بطاطا', c: 1.6, b: 5 }, { n: 'دجاج', c: 4, b: 5, f: 1 }, { n: 'سمك', c: 9, b: 5, f: 1 }, { n: 'برتقال', c: 1.5, b: 5, f: 1 }, { n: 'قهوة وهيل', c: 2.2, b: 5 }, { n: 'فستق وسمنة', c: 5, b: 5 },
+  { n: 'موزاريلا', c: 3, b: 5, f: 1 }, { n: 'سجق', c: 4, b: 5, f: 1 }, { n: 'خبز برغر', c: 1.5, b: 5, f: 1 }
+], GN = GOODS.length;
 // كل صنف شو بياخذ من المخزن: [بضاعة، كمية]
-const NEED = [[[0, 1], [1, 1]], [[0, 2]], [[2, 1]], [[3, 1], [4, 1]], [[5, 1], [3, 1]], [[5, 1], [1, 2]], [[4, 3], [3, 1]], [[6, 2], [5, 1], [1, 1]], [[7, 1]]];
+const NEED = [[[0, 1], [1, 1]], [[0, 2]], [[2, 1]], [[3, 1], [4, 1]], [[5, 1], [3, 1]], [[5, 1], [1, 2]], [[4, 3], [3, 1]], [[6, 2], [5, 1], [1, 1]], [[7, 1]],
+  [[9, 2]], [[1, 2], [3, 1]], [[12, 2]], [[13, 1]], [[5, 1], [6, 1]], [[10, 1], [1, 1]], [[10, 2], [3, 1], [1, 1]], [[14, 1], [3, 1]], [[11, 1], [1, 1]], [[5, 2], [6, 2], [4, 1]],
+  [[3, 1], [15, 1], [1, 1]], [[3, 1], [15, 1], [16, 1]], [[3, 1], [15, 1], [1, 2]], [[3, 1], [15, 1], [10, 1]], [[17, 1], [5, 1], [1, 1]], [[17, 1], [5, 1], [15, 1]], [[17, 1], [10, 1], [1, 1]], [[17, 1], [5, 2], [15, 1]]];
 const SHOPS = [
-  { n: 'ملحمة الحارة', d: 'المحل اللي جنب المطعم. بتوزن وبتبيع لحمة للناس', c: 320 },
-  { n: 'زريبة الخرفان', d: 'حظيرة آخر الشارع. بتشتري خرفان من التاجر وبتفاصل الزباين', c: 480 },
-  { n: 'مشوى الخرفان', d: 'سيخ وجمر جنب الزريبة. بتشوي خروف كامل، بتبيعه صحون أو بتوصّله ذبيحة للبيوت', c: 560 }
+  { n: 'ملحمة الحارة', d: 'المحل اللي جنب المطعم. بتوزن وبتبيع لحمة للناس', c: 1400 },
+  { n: 'زريبة الخرفان', d: 'حظيرة آخر الشارع. بتشتري خرفان من التاجر وبتفاصل الزباين', c: 2200 },
+  { n: 'مشوى الخرفان', d: 'سيخ وجمر جنب الزريبة. بتشوي خروف كامل، بتبيعه صحون أو بتوصّله ذبيحة للبيوت', c: 2900 }
 ];
-const PAINT = [['حجر طبيعي', '', 0], ['أصفر شامي', '#d9a441', 60], ['أحمر قرميدي', '#a9472f', 60], ['أزرق نيلي', '#2d5f8a', 80], ['أخضر زيتوني', '#6f7d45', 80], ['وردي مغربي', '#c9826b', 100], ['أبيض كلسي', '#e9dfca', 100]];
-const ART = [['سادة', 0], ['نجوم هندسية', 120], ['ورق وغصون', 180], ['أقواس مخططة', 240], ['سما الحارة بالليل', 380]];
+const PAINT = [['حجر طبيعي', '', 0], ['أصفر شامي', '#d9a441', 180], ['أحمر قرميدي', '#a9472f', 180], ['أزرق نيلي', '#2d5f8a', 260], ['أخضر زيتوني', '#6f7d45', 260], ['وردي مغربي', '#c9826b', 340], ['أبيض كلسي', '#e9dfca', 340]];
+const ART = [['سادة', 0], ['نجوم هندسية', 450], ['ورق وغصون', 700], ['أقواس مخططة', 1000], ['سما الحارة بالليل', 1700]];
 const FLOOR = ['بلاط فخار', 'بلاط شامي أزرق', 'زخرفة نجوم', 'رخام ملكي'];
 const DECOR = [
-  { n: 'الأرضية', d: ['بلاط شامي أزرق', 'زخرفة نجوم', 'رخام ملكي'], c: [120, 450, 1300] },
-  { n: 'الإضاءة', d: ['فوانيس بتضوّي الصالة بالليل', 'فوانيس زيادة للمطبخ والأطراف', 'ثريات كبيرة، نور كامل'], c: [90, 350, 1000] },
-  { n: 'الزرع', d: ['أصص عند الباب', 'نخيل بالزوايا', 'جهنمية على الجدران'], c: [70, 260, 800] },
-  { n: 'السجاد', d: ['سجادة الممر', 'سجاد تحت الطاولات'], c: [150, 700] },
-  { n: 'الجدران', d: ['نقشة وأقواس', 'خشب محفور ولوحات'], c: [220, 900] },
-  { n: 'النافورة', d: ['نافورة قدّام الباب'], c: [1500] },
-  { n: 'الجلسة العربية', d: ['مجلس بمخدات وصينية قدّام المحل', 'دلّات قهوة وأرجيلة نحاس وخيمة قماش', 'عازف عود بيعزف للزباين'], c: [180, 480, 1100] }
+  { n: 'الأرضية', d: ['بلاط شامي أزرق', 'زخرفة نجوم', 'رخام ملكي'], c: [420, 1700, 5200] },
+  { n: 'الإضاءة', d: ['فوانيس بتضوّي الصالة بالليل', 'فوانيس زيادة للمطبخ والأطراف', 'ثريات كبيرة، نور كامل'], c: [320, 1300, 4000] },
+  { n: 'الزرع', d: ['أصص عند الباب', 'نخيل بالزوايا', 'جهنمية على الجدران'], c: [200, 900, 3000] },
+  { n: 'السجاد', d: ['سجادة الممر', 'سجاد تحت الطاولات'], c: [550, 2600] },
+  { n: 'الجدران', d: ['نقشة وأقواس', 'خشب محفور ولوحات'], c: [800, 3600] },
+  { n: 'النافورة', d: ['نافورة قدّام الباب'], c: [6000] },
+  { n: 'الجلسة العربية', d: ['مجلس بمخدات وصينية قدّام المحل', 'دلّات قهوة وأرجيلة نحاس وخيمة قماش', 'عازف عود بيعزف للزباين'], c: [650, 1900, 4800] }
 ];
-const EXPAND = [300, 950, 2400], EXPAND_N = ['محل صغير', 'مطعم حي', 'مطعم كبير', 'قصر شامي'];
+const EXPAND = [850, 2500, 5500, 10000, 17000, 27000, 42000], EXPAND_N = ['محل صغير', 'مطعم حي', 'مطعم كبير', 'بيت شامي', 'قصر شامي', 'صالة أفراح', 'خان الحارة', 'سرايا السلطان'], MAXL = 8;
 const UP = [
-  { n: 'جزمة سريعة', d: 'كل اللاعبين بيمشوا أسرع', c: [180, 600] },
-  { n: 'صينية', d: 'احمل صحن زيادة بنفس الوقت', c: [240, 900] },
-  { n: 'سيارة نقل', d: 'سيارتكم الخاصة، بتسوقوها. سوق الجملة أرخص 35%، وفيها بتوصلوا ذبايح. مستوى 2: حمولة مضاعفة', c: [350, 1100] },
-  { n: 'نظام الدفع', d: 'مستوى 1: الشاشة بتحسبلك الباقي. مستوى 2: ماكينة بطاقات', c: [220, 700] },
-  { n: 'موتور للسيخ', d: 'سيخ الخروف بيلف لحاله وما بينحرق', c: [420] }
+  { n: 'جزمة سريعة', d: 'كل اللاعبين بيمشوا أسرع', c: [600, 2200] },
+  { n: 'صينية', d: 'احمل صحن زيادة بنفس الوقت', c: [850, 3400] },
+  { n: 'سيارة نقل', d: 'سيارتكم الخاصة، بتسوقوها. سوق الجملة أرخص 35%، وفيها بتوصلوا ذبايح. مستوى 2: حمولة مضاعفة', c: [1500, 4500] },
+  { n: 'نظام الدفع', d: 'مستوى 1: الشاشة بتحسبلك الباقي. مستوى 2: ماكينة بطاقات', c: [700, 2600] },
+  { n: 'موتور للسيخ', d: 'سيخ الخروف بيلف لحاله وما بينحرق', c: [1600] },
+  { n: 'مخزن أكبر', d: 'بيوسع كمية أكبر من كل بضاعة', c: [450, 1600, 4800] },
+  { n: 'برّاد', d: 'اللحمة والخضرة وكل إشي طازة بيخرب منه أقل بالليل. مستوى 2: ما بيخرب إشي', c: [750, 2800] }
 ];
 // الموظفين: c [توظيف، تدريب]، w الأجرة باليوم
 const STAFF = [
-  { n: 'طبّاخ', d: 'بياخذ المكونات، بيطبخ، وبيحط الصحون على الرف', c: [260, 500], w: 40 },
-  { n: 'نادل', d: 'بياخذ الطلبات وبيودّي الصحون من الرف للطاولات', c: [200, 420], w: 30 },
-  { n: 'كاشير', d: 'بيقعد على الصندوق وبيرجّع الباقي مزبوط', c: [160, 350], w: 22 },
-  { n: 'عامل', d: 'بينظّف الطاولات وبينزّل البضاعة من سيارة التاجر', c: [120, 280], w: 18 },
-  { n: 'بيّاع', d: 'بيبيع بالملحمة والزريبة، وبيشوي وبيقلّب الخروف', c: [240, 450], w: 32 }
+  { n: 'طبّاخ', d: 'بياخذ المكونات، بيطبخ، وبيحط الصحون على الرف', c: [750, 1700], w: 60 },
+  { n: 'نادل', d: 'بياخذ الطلبات وبيودّي الصحون من الرف للطاولات', c: [600, 1400], w: 45 },
+  { n: 'كاشير', d: 'بيقعد على الصندوق وبيرجّع الباقي مزبوط', c: [450, 1100], w: 34 },
+  { n: 'عامل', d: 'بينظّف الطاولات وبينزّل البضاعة من سيارة التاجر', c: [380, 950], w: 28 },
+  { n: 'بيّاع', d: 'بيبيع بالملحمة والزريبة، وبيشوي وبيقلّب الخروف', c: [700, 1500], w: 48 },
+  { n: 'طبّاخ ثاني', d: 'بيشتغل مع الطباخ الأول بنفس المطبخ', c: [2400, 3600], w: 80 },
+  { n: 'نادل ثاني', d: 'بيقسم الطاولات مع النادل الأول', c: [1900, 3000], w: 60 },
+  { n: 'عامل ثاني', d: 'تنظيف أسرع للصالات الكبيرة', c: [1200, 2200], w: 38 }
 ];
+// كل موظف شو شغله. الثلاثة الأخار مساعدين
+const ROLE = [0, 1, 2, 3, 4, 0, 1, 3], SN = STAFF.length;
 const wageOf = (s, i) => Math.round(STAFF[i].w * [0, 1, 1.5][s.em[i]]), wages = s => s.em.reduce((t, _, i) => t + wageOf(s, i), 0);
 // بيوت بتطلب ذبايح. x نسبة لعرض المطعم إذا r
 const HOMES = [{ n: 'بيت أبو سمير', x: -20 }, { n: 'بيت أم خالد', x: 24, r: 1 }, { n: 'صالة الأفراح', x: 33, r: 1 }];
 const ROAST_T = 48, ROAST_P = 16, TRAY = 10, MARKET = .65, homeX = (l, h) => HOMES[h].x + (HOMES[h].r ? l.W : 0), carBox = s => [0, 12, 24][s.u[2]];
-const EQ_COST = [140, 520], TABLE_MAX = [4, 6, 8, 12], DAY_LEN = 300, WIPE = 2.6;
-const tableCost = T => 40 + (T - 2) * 55;
+const EQ_COST = [480, 1900], TABLE_MAX = [4, 6, 8, 12, 15, 18, 24, 28], DAY_LEN = 300, WIPE = 2.6;
+const tableCost = T => 130 + (T - 2) * (T - 2) * 9 + (T - 2) * 70;
 
 function layout(L) {
-  const W = [14, 17.1, 20.2, 20.2][L - 1], D = L === 4 ? 12 : 8;
+  const W = [14, 17.1, 20.2, 20.2, 23.3, 26.4, 26.4, 29.5][L - 1], D = [10, 10, 10, 14, 14, 14, 18, 18][L - 1];
   return { W, D, door: { x: 7.9, z: D }, reg: { x: 6.2, z: D - 1.3 } };
 }
-const KPOS = [[2.2, .6], [3.6, .6], [.6, 2.2], [.6, 3.7], [.6, 5.1], [.6, 6.5], [2.3, 7.4]];
+const KPOS = [[2.2, .6], [3.6, .6], [.6, 2.2], [.6, 3.7], [.6, 5.1], [.6, 6.5], [2.3, 9.4], [.6, 7.95], [2.9, 6.6]];
+const sideK = k => k > 1 && k !== 6 && k !== 8; // جهاز على الحيط الشمال: وجهه لليمين
+// بواب المطبخ بالحيط بين المطبخ والصالة: من، إلى
+const kdoors = D => [[1.1, 2.35], [D - 3.6, D - 2.05]];
 // ---------- ترتيب المكان ----------
 // كل غرض إله رمز: t طاولة، k جهاز، p زرع، f نافورة، m مجلس، r سجادة. s.ps فيه بس اللي تغيّر مكانه عن الأصلي
 function basePos(s, id) {
   const { W, D } = layout(s.L), n = +id.slice(1), k = id[0];
-  if (k === 't') { const col = n < 8 ? n >> 1 : n - 8, row = n < 8 ? n % 2 : 2; return [9.3 + col * 3.1, 2 + row * 4]; }
-  return k === 'k' ? KPOS[n] : k === 'p' ? [[6.45, D + .8], [9.4, D + .8], [6.75, .55], [W - .55, .55], [W - .6, D - .55]][n] : k === 'f' ? [12, D + 2.2] : k === 'm' ? [3.3, D + 1.3] : [10.1 + n * 3, 4];
+  if (k === 't') { const [col, row] = n < 8 ? [n >> 1, n % 2] : n < 12 ? [n - 8, 2] : n < 18 ? [4 + ((n - 12) / 3 | 0), n % 3] : n < 24 ? [n - 18, 3] : [6, n - 24]; return [9.3 + col * 3.1, 2 + row * 4]; }
+  return k === 'k' ? n === 6 ? [2.3, D - .6] : KPOS[n] : k === 'p' ? [[6.45, D + .8], [9.4, D + .8], [6.75, .55], [W - .55, .55], [W - .6, D - .55]][n] : k === 'f' ? [12, D + 2.2] : k === 'm' ? [3.3, D + 1.3] : [10.1 + n * 3, 4];
 }
 const posOf = (s, id) => (s.ps && s.ps[id]) || basePos(s, id);
 const tablePos = (s, i) => { const [x, z] = posOf(s, 't' + i); return { x, z }; };
-const sizeOf = id => id[0] === 'k' ? +id[1] > 1 && +id[1] < 6 ? [.5, .62] : [.62, .5] : { t: [1.25, .62], p: [.3, .3], f: [1.2, 1.2], m: [2.05, 1], r: [1.42, .67] }[id[0]];
+const sizeOf = id => id[0] === 'k' ? sideK(+id[1]) ? [.5, .62] : [.62, .5] : { t: [1.25, .62], p: [.3, .3], f: [1.2, 1.2], m: [2.05, 1], r: [1.42, .67] }[id[0]];
 const itemName = id => ({ t: 'طاولة', k: ST_NAME[+id[1]], p: 'زرعة', f: 'النافورة', m: 'الجلسة', r: 'سجادة' })[id[0]];
 const rugs = s => s.dc[3] > 0 ? Math.floor((layout(s.L).W - 8.6) / 3) : 0;
 const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
@@ -89,7 +121,7 @@ function zonesOf(s, id) {
 // كل المساحات الممنوعة: أغراض ثانية، باب، طابور الكاشير، ومداخل المحلات
 function blocks(s, id) {
   if (id[0] === 'r') return []; const l = layout(s.L), { W, D } = l;
-  return [[4.35, 0, 5.65, 1.1], [3.3, D - .85, 3.9, D], [5.34, 2.35, 6.06, 5.4], [l.reg.x - .42, l.reg.z - .75, l.reg.x + .42, l.reg.z + .75], [6.66, D - 4.2, 7.95, D], [7, D - 1.2, 8.8, D + 3.5], [-6.9, D, -2.5, D + 1.6], [W + .9, D, W + 5.7, D + 1.6], [W + 6.4, D, W + 13.2, D + 1.6],
+  return [[4.35, 0, 5.65, 1.1], [3.3, D - .85, 3.9, D], [5.34, 2.35, 6.06, 5.4], [l.reg.x - .42, l.reg.z - .75, l.reg.x + .42, l.reg.z + .75], ...kdoors(D).map(([a, b]) => [4.4, a, 7, b]), [6.66, D - 4.2, 7.95, D], [7, D - 1.2, 8.8, D + 3.5], [-6.9, D, -2.5, D + 1.6], [W + .9, D, W + 5.7, D + 1.6], [W + 6.4, D, W + 13.2, D + 1.6],
     ...itemsOf(s).filter(o => o !== id && o[0] !== 'r').map(o => rectOf(s, o))];
 }
 const fits = (s, id, x, z, bl = blocks(s, id)) => { const r = rectOf(s, id, [x, z]); return zonesOf(s, id).some(q => r[0] >= q[0] - .01 && r[1] >= q[1] - .01 && r[2] <= q[2] + .01 && r[3] <= q[3] + .01) && !bl.some(b => hits(r, b)); };
@@ -105,7 +137,7 @@ function settle(s) { for (const id of itemsOf(s)) { const p = posOf(s, id); if (
 function after(s, kind, i) { const t = { ...s, dc: s.dc.slice(), ps: { ...s.ps }, sk: [] }; if (kind === 'table') t.T++; else if (kind === 'dish') t.D |= 1 << i; else if (kind === 'decor') t.dc[i]++; return t; }
 const gains = (s, kind, i) => { if (!['table', 'dish', 'decor'].includes(kind)) return []; const o = itemsOf(s); return itemsOf(after(s, kind, i)).filter(id => !o.includes(id)); };
 const inUse = (s, id) => id[0] === 't' ? s.G.some(g => g.tb === +id.slice(1) && g.p < 4) : id[0] === 'k' && s.K[+id[1]].length > 0;
-const cleanPs = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^(t([0-9]|1[01])|k[0-6]|p[0-4]|f0|m0|r[0-3])$/.test(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)));
+const cleanPs = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([k, v]) => /^(t(1?[0-9]|2[0-7])|k[0-8]|p[0-4]|f0|m0|r[0-6])$/.test(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)));
 
 // أماكن الشارع: ملحمة، تاجر، زريبة، مشوى، موقف سيارة التاجر، والطريق
 const street = l => ({ x0: -36, x1: l.W + 39, z1: l.D + 12.4, r0: l.D + 8.4, r1: l.D + 11.6, park: { x: 1.5, z: l.D + 9.2 }, market: { x: -30, z: l.D }, roast: { x: l.W + 16.8, z: l.D }, meat: { x: -4.7, z: l.D }, trade: { x: l.W + 3.3, z: l.D }, pen: { x: l.W + 9.8, z: l.D }, truck: { x: 3.4, z: l.D + 4.2 } });
@@ -113,12 +145,22 @@ const has = (s, d) => !!(s.D >> d & 1);
 const hasSt = (s, k) => DISH.some((d, i) => d.st === k && has(s, i));
 const cap = s => 1 + s.u[1];
 const canMake = (s, d) => has(s, d) && NEED[d].every(([g, n]) => s.st[g] >= n);
-const priceOf = (s, d) => Math.max(1, Math.round(DISH[d].p * (1 + .1 * s.pr[d])));
+// السعر من عنا: كل درجة ليرة أو أكثر حسب الصنف. fair = لوين الناس بتتقبل الغلا، بتزيد مع السمعة والديكور
+const pstep = d => Math.max(1, Math.round(DISH[d].p / 12)), priceOf = (s, d) => Math.max(1, DISH[d].p + s.pr[d] * pstep(d));
+const markup = (s, d) => priceOf(s, d) / DISH[d].p - 1, fair = s => Math.min(.9, Math.max(0, (s.r - 22) / 80) + decorScore(s) * .035), over = (s, d) => Math.max(0, markup(s, d) - fair(s) - .001) * 10;
+const portions = (s, d) => Math.min(...NEED[d].map(([g, n]) => Math.floor(s.st[g] / n)));
+// سوق اليوم: كل يوم السعر والكمية بيتغيروا، وأحياناً بضاعة بتنقطع. n = كم صندوق ضايل عند أبو محمود
+const shopDay = s => s.ph === 2 ? s.d + 1 : s.d, dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+function mkt(s, i) { const d = shopDay(s), a = dice(d, i + 1), b = dice(d + .37, i + 40), base = i < 2; if (i === 8) return { p: 1, n: 9 }; return { p: d < 2 ? 1 : Math.round((.8 + a * .55) * 20) / 20, n: Math.max(0, !base && d > 1 && b < .17 ? 0 : Math.round((base ? 7 : 1) + b * 4 + s.L * (base ? 2 : 1.2)) - (s.bt[i] || 0)) }; }
+const storeCap = s => [30, 60, 120, 240][s.u[5]], comingOf = (s, i) => GOODS[i].b * ((s.or ? s.or[2][i] : 0) + s.tr.g[i]);
+// أكثر عدد صناديق مسموح نطلبه: حسب المخزن وحسب التاجر
+const maxBox = (s, i, mk) => Math.max(0, i === 8 ? s.sh[1] ? PEN_MAX - s.st[8] - s.tr.g[8] - (s.or ? s.or[2][8] : 0) : 0 : Math.min(mk ? 99 : mkt(s, i).n, Math.floor((storeCap(s) - s.st[i] - comingOf(s, i)) / GOODS[i].b)));
+const costOf = (s, d) => NEED[d].reduce((t, [g, n]) => t + n * GOODS[g].c * mkt(s, g).p, 0), boxCost = (s, i, mk) => GOODS[i].c * GOODS[i].b * mkt(s, i).p * (mk ? MARKET : carOff(s));
 const billOf = (s, g) => g.o.reduce((t, d) => t + priceOf(s, d), 0);
 // كيف الزبون بيدفع: بطاقة، أو ورقة أكبر من الحساب
 function payOf(s, g) { const b = billOf(s, g), o = [...new Set([10, 20, 50, 100].map(n => Math.ceil(b / n) * n))].slice(0, 3); return { bill: b, card: s.u[3] > 1 && g.lk % 2 === 0, gave: o[g.lk % 7 % o.length] }; }
 const carOff = s => 1 - .1 * s.u[2];
-const orderCost = (s, q, mk) => Math.ceil(GOODS.reduce((t, g, i) => t + g.c * g.b * (q[i] || 0), 0) * (mk ? MARKET : carOff(s)));
+const orderCost = (s, q, mk) => Math.ceil(GOODS.reduce((t, g, i) => t + boxCost(s, i, mk) * (q[i] || 0), 0) - 1e-6);
 const sum = a => a.reduce((x, y) => x + y, 0);
 const DEBT = 60, PEN_MAX = 6;
 const cookRate = (s, k) => 1 + .25 * s.S[k];
@@ -202,16 +244,17 @@ function newState(sv) {
   sv = sv || {}; const fresh = !Array.isArray(sv.st), old = fresh && sv.d;
   const s = Object.assign({
     ep: 1, hs: Date.now(), t: 0, d: 1, ph: 0, tm: 0, m: 60, r: 30, L: 1, T: 2, D: 3, te: 0, g: 0, au: 0, lg: [], rp: 0
-  }, sv, { K: [[], [], [], [], [], [], []], C: [0, 0, 0, 0], G: [], V: [], J: [], E: [], ro: null, jt: 30, or: null, dt: 0, W: {}, H: {}, A: {}, e: [], sm: [0, 0, 0, 0, 0, 0], ni: 1, ne: 1, sp: 2, vs: [6, 9, 5] });
-  s.S = pad(sv.S, 7); s.dc = pad(sv.dc, 7); s.u = pad(sv.u, 5); s.sh = pad(sv.sh, 3); s.em = pad(sv.em, 5); s.rp = Number.isFinite(sv.rp) ? sv.rp : 0; s.tr = parkCar(s); s.pr = pad(sv.pr, DISH.length); s.ol = pad(sv.ol, 9);
+  }, sv, { K: ST.map(() => []), C: [0, 0, 0, 0], G: [], V: [], J: [], E: [], ro: null, jt: 30, or: null, dt: 0, W: {}, H: {}, A: {}, e: [], sm: [0, 0, 0, 0, 0, 0, 0], ni: 1, ne: 1, sp: 2, vs: [6, 9, 5] });
+  s.S = pad(sv.S, ST.length); s.dc = pad(sv.dc, 7); s.u = pad(sv.u, 7); s.sh = pad(sv.sh, 3); s.em = pad(sv.em, SN); s.bt = pad(sv.bt, GN); s.rp = Number.isFinite(sv.rp) ? sv.rp : 0; s.tr = parkCar(s); s.pr = pad(sv.pr, DISH.length); s.ol = pad(sv.ol, GN);
   s.wl = pad(sv.wl, 2); s.wo = pad(sv.wo, 2, 1); s.fl = Number.isFinite(sv.fl) ? Math.min(sv.fl, s.dc[0]) : s.dc[0];
-  s.st = fresh ? (old ? [14, 10, 6, 6, 6, 6, 4, 0, 0] : [12, 6, 0, 0, 0, 0, 0, 0, 0]) : pad(sv.st, 9); if (!Array.isArray(s.lg)) s.lg = [];
-  s.ps = cleanPs(sv.ps); return s;
+  s.st = fresh ? pad(old ? [14, 10, 6, 6, 6, 6, 4] : [16, 8], GN) : pad(sv.st, GN); if (!Array.isArray(s.lg)) s.lg = [];
+  s.ps = cleanPs(sv.ps); if (sv.d && !sv.v) for (const k in s.ps) if (s.ps[k][1] > (s.L === 4 ? 12 : 8)) s.ps[k][1] = r2(s.ps[k][1] + 2); s.v = 2; // المكان كبر مترين لقدّام
+  settle(s); return s;
 }
-const parkCar = s => ({ ...street(layout(s.L)).park, r: Math.PI / 2, d: 0, g: Array(9).fill(0), l: 0 });
+const parkCar = s => ({ ...street(layout(s.L)).park, r: Math.PI / 2, d: 0, g: Array(GN).fill(0), l: 0 });
 const saveOf = s => { // طلبية بالطريق أو أكل ناطر ما بيضيعوا بالحفظ
   const st = s.st.map((v, i) => v + GOODS[i].b * ((s.or ? s.or[2][i] : 0) + s.tr.g[i]) + (i === 8 && s.ro ? 1 : 0));
-  return { d: s.ph === 2 ? s.d + 1 : s.d, m: Math.round(s.m), r: s.r, L: s.L, T: s.T, D: s.D, S: s.S, dc: s.dc, u: s.u, te: s.te, g: s.g, st, ol: s.ol, sh: s.sh, wl: s.wl, wo: s.wo, fl: s.fl, pr: s.pr, au: s.au, lg: s.lg, em: s.em, rp: s.rp + s.tr.l * TRAY, ps: s.ps };
+  return { d: s.ph === 2 ? s.d + 1 : s.d, m: Math.round(s.m), r: s.r, L: s.L, T: s.T, D: s.D, S: s.S, dc: s.dc, u: s.u, te: s.te, g: s.g, st, ol: s.ol, sh: s.sh, wl: s.wl, wo: s.wo, fl: s.fl, pr: s.pr, au: s.au, lg: s.lg, em: s.em, rp: s.rp + s.tr.l * TRAY, ps: s.ps, bt: s.bt, v: 2 };
 };
 const decorScore = s => s.dc.reduce((a, b) => a + b, 0) + (s.wl[0] ? 1 : 0) + (s.wl[1] ? 1 : 0);
 
@@ -238,7 +281,7 @@ function interact(s, who, id, force) {
   else if (a.op === 'clean' && !/^e\d$/.test(who)) s.W[n] = [who, WIPE];
   else if (a.op === 'clean') { s.dt &= ~(1 << n); at('clean'); }
   else if (a.op === 'unload') unload(s);
-  else if (a.op === 'drop') { s.tr.g.forEach((v, i) => s.st[i] += v * GOODS[i].b); s.tr.g = pad([], 9); at('goods'); }
+  else if (a.op === 'drop') { s.tr.g.forEach((v, i) => s.st[i] += v * GOODS[i].b); s.tr.g = pad([], GN); at('goods'); }
   else if (a.op === 'load') { s.rp -= TRAY; s.tr.l++; at('load'); }
   else if (a.op === 'give') { const i = s.J.findIndex(j => j.h === +id[2]), j = s.J.splice(i, 1)[0]; s.tr.l--; earn(s, j.p); rep(s, 2); at('cash', j.p); at('great'); }
   else if (a.op === 'spit') { s.st[8]--; s.ro = [0, 0, 0, 0]; at('put'); }
@@ -266,18 +309,18 @@ function fetchRaw(s, who, d) {
 function checkout(s, id, ch) {
   const g = s.G.find(g => g.id === id && g.p === 5); if (!g) return; const y = payOf(s, g), l = layout(s.L), due = y.gave - y.bill;
   ch = Math.max(0, Math.min(y.gave, Number.isFinite(ch) ? ch : 0)); const diff = y.card ? 0 : ch - due;
-  const pricey = g.o.some(d => s.pr[d] > 2), tip = diff || pricey ? 0 : Math.round(y.bill * (decorScore(s) * .03 + g.q * .08 + g.pt / 100 * .15 + (y.card ? .05 : 0)));
+  const dear = Math.max(...g.o.map(d => over(s, d))), pricey = dear > 1, tip = diff || pricey ? 0 : Math.round(y.bill * (decorScore(s) * .03 + g.q * .08 + g.pt / 100 * .15 + (y.card ? .05 : 0)));
   const v = y.bill - Math.max(0, diff) + tip; s.m += v; s.te += Math.max(0, v); s.sm[0] += v; s.sm[1] += g.n;
-  rep(s, diff < 0 ? -2 : pricey && Math.random() < .4 ? -1 : 1 + (g.q ? 1 : 0)); g.p = 6; g.w = 5; ev(s, 'cash', l.reg.x, l.reg.z, v); if (diff) ev(s, diff < 0 ? 'short' : 'over', l.reg.x + 1, l.reg.z);
+  rep(s, diff < 0 ? -2 : dear && Math.random() < dear * .22 ? -1 : 1 + (g.q ? 1 : 0)); g.p = 6; g.w = 5; ev(s, 'cash', l.reg.x, l.reg.z, v); if (diff) ev(s, diff < 0 ? 'short' : 'over', l.reg.x + 1, l.reg.z);
 }
 // التاجر: q عدد الصناديق، pick = أخذها بإيدك من الدكان
 function order(s, q, pick) {
-  if (!Array.isArray(q)) return; q = pad(q, 9).map(v => Math.max(0, Math.min(9, v | 0))); if (!s.sh[1]) q[8] = 0; q[8] = Math.max(0, Math.min(q[8], PEN_MAX - s.st[8] - s.tr.g[8]));
+  if (!Array.isArray(q)) return; q = pad(q, GN).map((v, i) => Math.max(0, Math.min(maxBox(s, i, pick === 2), v | 0)));
   if (pick === 2 && sum(q) + sum(s.tr.g) > carBox(s)) return; const c = orderCost(s, q, pick === 2), l = layout(s.L), p = street(l); if (!c || s.m - c < -DEBT || (s.or && !pick)) return;
-  s.m -= c; s.ol = q.slice(); s.lg = [[s.d, c, q.reduce((a, b) => a + b, 0)], ...s.lg].slice(0, 5);
+  if (pick !== 2) q.forEach((v, i) => s.bt[i] += v); s.m -= c; s.ol = q.slice(); s.lg = [[s.d, c, q.reduce((a, b) => a + b, 0)], ...s.lg].slice(0, 5);
   if (pick === 2) { q.forEach((v, i) => s.tr.g[i] += v); ev(s, 'load', p.market.x, l.D + 9); } else if (pick) { q.forEach((v, i) => s.st[i] += v * GOODS[i].b); ev(s, 'goods', p.trade.x, p.trade.z + 1, 0); } else { s.or = [0, [15, 8, 5][s.u[2]], q]; ev(s, 'phone', l.reg.x, l.reg.z); }
 }
-function unload(s) { if (!s.or || s.or[0] !== 1) return; const p = street(layout(s.L)).truck; s.or[2].forEach((v, i) => s.st[i] += v * GOODS[i].b); s.or = [2, 5, pad([], 9)]; ev(s, 'goods', p.x, p.z); }
+function unload(s) { if (!s.or || s.or[0] !== 1) return; const p = street(layout(s.L)).truck; s.or[2].forEach((v, i) => s.st[i] += v * GOODS[i].b); s.or = [2, 5, pad([], GN)]; ev(s, 'goods', p.x, p.z); }
 // الملحمة: w وزن القطعة بنص الكيلو
 function sellMeat(s, id, w) {
   const v = s.V.find(v => v.id === id && v.k === 0 && v.p === 1), p = street(layout(s.L)).meat; if (!v || !Number.isFinite(w)) return; w = r1(Math.max(0, Math.min(s.st[5], w))); if (w < .2) return;
@@ -296,9 +339,9 @@ function price(s, kind, i) {
   if (kind === 'dish') return DISH[i] && !has(s, i) ? DISH[i].u : null;
   if (kind === 'eq') return hasSt(s, i) && s.S[i] < 2 ? EQ_COST[s.S[i]] * (i > 1 ? 1.5 : 1) : null;
   if (kind === 'table') return s.T < TABLE_MAX[s.L - 1] ? tableCost(s.T) : null;
-  if (kind === 'expand') return s.L < 4 ? EXPAND[s.L - 1] : null;
+  if (kind === 'expand') return s.L < MAXL ? EXPAND[s.L - 1] : null;
   if (kind === 'up') return UP[i] && s.u[i] < UP[i].c.length ? UP[i].c[s.u[i]] : null;
-  if (kind === 'staff') return STAFF[i] && s.em[i] < 2 ? STAFF[i].c[s.em[i]] : null;
+  if (kind === 'staff') return STAFF[i] && s.em[i] < 2 && !(i > 4 && !s.em[i] && s.L < 3) ? STAFF[i].c[s.em[i]] : null;
   if (kind === 'shop') return SHOPS[i] && !s.sh[i] && (i < 2 || s.sh[1]) ? SHOPS[i].c : null;
   if (kind === 'paint') return PAINT[i] ? s.wo[0] >> i & 1 ? 0 : PAINT[i][2] : null;
   if (kind === 'art') return ART[i] ? s.wo[1] >> i & 1 ? 0 : ART[i][1] : null;
@@ -315,7 +358,7 @@ function buy(s, kind, i, pl) {
     const t = after(s, kind, i); t.sk = ids.slice(); for (const id of ids) { t.sk.shift(); const w = Array.isArray(pl) && pl.find(p => Array.isArray(p) && p[0] === id), b = basePos(s, id); delete t.ps[id]; if (w && !placeErr(t, id, w[1], w[2])) t.ps[id] = [r2(w[1]), r2(w[2])]; else if (w || placeErr(t, id, b[0], b[1])) { const q = findSpot(t, id); if (!q) return; t.ps[id] = q; } } s.ps = t.ps; for (const e of s.E) if (e) e.k = '';
   }
   s.m -= c;
-  if (kind === 'dish') { s.D |= 1 << i; NEED[i].forEach(([g, n]) => s.st[g] += n * 5); } else if (kind === 'eq') s.S[i]++; else if (kind === 'table') s.T++;
+  if (kind === 'dish') { s.D |= 1 << i; NEED[i].forEach(([g, n]) => s.st[g] += n * 3); } else if (kind === 'eq') s.S[i]++; else if (kind === 'table') s.T++;
   else if (kind === 'staff') s.em[i]++; else if (kind === 'expand') { const od = layout(s.L).D; s.L++; const nd = layout(s.L).D; for (const k in s.ps) if (s.ps[k][1] > od) s.ps[k] = [s.ps[k][0], r2(s.ps[k][1] + nd - od)]; settle(s); const t = s.tr; s.tr = { ...parkCar(s), g: t.g, l: t.l }; s.E = []; } else if (kind === 'up') s.u[i]++; else if (kind === 'shop') { s.sh[i] = 1; if (i) s.st[8] = Math.min(PEN_MAX, s.st[8] + (i === 1 ? 2 : 1)); else s.st[5] += 10; }
   else if (kind === 'paint') { s.wl[0] = i; s.wo[0] |= 1 << i; } else if (kind === 'art') { s.wl[1] = i; s.wo[1] |= 1 << i; } else if (kind === 'floor') s.fl = i;
   else { s.dc[i]++; if (i === 0) s.fl = s.dc[0]; }
@@ -324,7 +367,7 @@ function buy(s, kind, i, pl) {
 function startDay(s) {
   if (s.ph === 1) return;
   if (s.ph === 2) s.d++;
-  s.ph = 1; s.tm = DAY_LEN; s.sp = 2; s.sm = [0, 0, 0, 0, 0, 0]; s.vs = [6, 9, 5]; s.J = []; s.jt = 25; if (s.au && !s.or && s.ol.some(v => v)) order(s, s.ol, 0);
+  s.ph = 1; s.tm = DAY_LEN; s.sp = 2; s.sm = [0, 0, 0, 0, 0, 0, 0]; s.vs = [6, 9, 5]; s.J = []; s.jt = 25; if (s.au && !s.or && s.ol.some(v => v)) order(s, s.ol, 0);
   if (s.m < -20 && !DISH.some((_, i) => canMake(s, i)) && !s.or) { s.st[0] += 8; s.st[1] += 4; ev(s, 'gift', 7.9, 5); }
   ev(s, 'bell', layout(s.L).door.x, layout(s.L).D);
 }
@@ -336,16 +379,16 @@ function command(s, who, a) {
   else if (type === 'mv' && typeof x === 'string' && Array.isArray(y)) { if (itemsOf(s).includes(x) && !inUse(s, x) && !placeErr(s, x, y[0], y[1])) { s.ps[x] = [r2(y[0]), r2(y[1])]; for (const e of s.E) if (e) e.k = ''; ev(s, 'put', y[0], y[1]); } }
   else if (type === 's') startDay(s);
   else if (type === 'p') checkout(s, x, y); else if (type === 'o') { if (y !== 2 || s.tr.d === who) order(s, x, y); } else if (type === 'm') sellMeat(s, x, y); else if (type === 'h') haggle(s, x, y);
-  else if (type === 'fi') { if (s.em[x]) { s.em[x] = 0; delete s.H['e' + x]; } }
+  else if (type === 'fi') { if (s.em[x]) { s.em[x] = 0; delete s.H['e' + x]; for (const n in s.W) if (s.W[n][0] === 'e' + x) delete s.W[n]; } }
   else if (type === 'v') { const t = s.tr, q = street(layout(s.L)); if (x && s.u[2] && !t.d) t.d = who; else if (!x && t.d === who) { t.d = 0; if (Array.isArray(y) && y.every(Number.isFinite)) { t.x = Math.max(q.x0 + 3, Math.min(q.x1 - 3, y[0])); t.z = Math.max(q.r0, Math.min(q.r1, y[1])); t.r = y[2] > 0 ? Math.PI / 2 : -Math.PI / 2; } } }
-  else if (type === 'au') s.au = x ? 1 : 0; else if (type === 'pr' && DISH[x]) s.pr[x] = Math.max(-3, Math.min(5, s.pr[x] + (y > 0 ? 1 : -1)));
+  else if (type === 'au') s.au = x ? 1 : 0; else if (type === 'pr' && DISH[x]) { const v = s.pr[x] + (y > 0 ? 1 : -1), p = DISH[x].p + v * pstep(x); if (p >= DISH[x].p * .5 && p <= DISH[x].p * 2.5) s.pr[x] = v; }
 }
 // طريق الزبون لنقطة: بيلف حول الأغراض
 const walkTo = (s, from, x, z) => { const p = route(s, { x: from[0], z: from[1] }, (a, b) => Math.hypot(a - x, b - z) < .45) || []; p.push([x, z]); return p; };
 function walkTime(s, tb) { const p = tablePos(s, tb), D = layout(s.L).D; let a = [7.9, D + 3], d = 1; for (const b of walkTo(s, a, p.x + .9, p.z)) { d += Math.hypot(b[0] - a[0], b[1] - a[1]); a = b; } return d / 2.6; }
 
 // ---------- المكان: شو مسدود وشو بينمشى عليه ----------
-const solids = s => { const l = layout(s.L), a = [[4.35, 0, 5.65, 1.1], [3.3, l.D - .85, 3.9, l.D], [5.34, 2.35, 6.06, 5.4], [l.reg.x - .42, l.reg.z - .75, l.reg.x + .42, l.reg.z + .75]]; itemsOf(s).forEach(id => { if (id[0] === 'r') return; const [x, z] = posOf(s, id), [u, v] = id[0] === 't' ? [.5, .5] : id[0] === 'p' ? [.2, .2] : id[0] === 'm' ? [2, .95] : sizeOf(id); a.push([x - u, z - v, x + u, z + v]); });
+const solids = s => { const l = layout(s.L), a = [[4.35, 0, 5.65, 1.1], [3.3, l.D - .85, 3.9, l.D], [5.34, 2.35, 6.06, 5.4], [l.reg.x - .42, l.reg.z - .75, l.reg.x + .42, l.reg.z + .75], [5.6, 0, 5.85, 1.1], [5.6, 5.4, 5.85, l.D - 3.6], [5.78, l.D - .55, 6.62, l.D]]; itemsOf(s).forEach(id => { if (id[0] === 'r') return; const [x, z] = posOf(s, id), [u, v] = id[0] === 't' ? [.5, .5] : id[0] === 'p' ? [.2, .2] : id[0] === 'm' ? [2, .95] : sizeOf(id); a.push([x - u, z - v, x + u, z + v]); });
   const q = street(l), D = l.D, W = l.W; a.push([-.35, D - .02, 7.0, D + .32], [8.8, D - .02, W + .35, D + .32], [-.45, -9, -.01, D + .3], [W + .01, -9, W + .95, D + .3]); // جدران المطعم
   a.push(...(s.sh[0] ? [[-8.4, -9, 0, D - 3.2], [-9, -9, -7.95, D + .3], [-6.65, D - .38, -2.75, D + .38]] : [[-9, -9, 0, D + .4]]), [-45, -9, -8.3, D + .3], [W + .9, -9, W + 5.8, D + .34], [W + 5.6, -9, W + 14, D + .25], [W + 13.9, -9, W + 60, D + .35]);
   if (!s.dc[2]) [6.45, 9.4].forEach(x => a.push([x - .2, D + .6, x + .2, D + 1])); if (s.or && s.or[0] === 1) a.push([q.truck.x - 1.95, q.truck.z - .8, q.truck.x + 1.95, q.truck.z + .8]); if (s.u[2] && !s.tr.d) a.push([s.tr.x - 1.95, s.tr.z - .8, s.tr.x + 1.95, s.tr.z + .8]); return a; };
@@ -376,25 +419,26 @@ function route(s, e, ok) {
 // ---------- الموظفين ----------
 const hands = s => s.em.filter(v => v).length;
 const demand = (s, skip) => { const need = []; s.G.forEach(g => g.p === 2 && g.o.forEach((d, i) => !(g.sv >> i & 1) && need.push(d))); for (const k in s.H) if (k !== skip) for (const h of s.H[k]) if (h[1] < 3) { const i = need.indexOf(h[0]); if (i >= 0) need.splice(i, 1); } return need; };
-function post(s, i) { const l = layout(s.L), q = street(l); return i === 4 ? s.sh[0] ? [q.meat.x, l.D - 1] : [q.pen.x, l.D + .9] : [[3, 3.4], [7.4, 4], [5.4, l.D - 1.3], [10.85, 4]][i]; }
+function post(s, i) { const l = layout(s.L), q = street(l); if (i > 4) return [[3, 4.6], [7.4, 6.2], [12.4, 4]][i - 5]; return i === 4 ? s.sh[0] ? [q.meat.x, l.D - 1] : [q.pen.x, l.D + .9] : [[3, 3.4], [7.4, 4], [5.4, l.D - 1.3], [10.85, 4]][i]; }
 // شو لازم يعمل هلأ: [هدف، تنفيذ، ثواني شغل، مكان الوقفة]
 function think(s, i) {
   const me = 'e' + i, h = s.H[me] || (s.H[me] = []), it = h[0], go = (id, t = .7) => { const a = describe(s, h, id); return a ? [id, () => interact(s, me, id, 1), t] : null; }, l = layout(s.L), q = street(l);
   const wants = d => s.G.find(g => g.p === 2 && g.o.some((o, j) => o === d && !(g.sv >> j & 1))), shelf = () => { const c = s.C.indexOf(0); return c >= 0 ? go('c' + c) : null; };
-  if (i < 2 && it) {
+  const J = ROLE[i], twin = s.E.find((e, j) => e && j !== i && ROLE[j] === J && s.em[j]), mine = id => !(twin && twin.k === id && twin.j);
+  if (J < 2 && it) {
     if (it[1] > 2) return go('bin'); if (it[1] === 0) return go('k' + DISH[it[0]].st);
-    const g = wants(it[0]); if (i === 1 && g) return go('t' + g.tb); return shelf() || (g ? go('t' + g.tb) : go('bin'));
+    const g = wants(it[0]); if (J === 1 && g) return go('t' + g.tb); return shelf() || (g ? go('t' + g.tb) : go('bin'));
   }
-  if (i === 0) {
-    for (let k = 0; k < 7; k++) if (s.K[k].some(c => quality(c[0], c[1]) < 4)) return go('k' + k);
-    const need = demand(s); for (const c of [...s.K.flat(), ...s.C.filter(Boolean)]) { const j = need.indexOf(c[0]); if (j >= 0) need.splice(j, 1); }
-    const d = need.find(d => canMake(s, d) && s.K[DISH[d].st].length <= s.S[DISH[d].st]); return d === undefined ? null : ['sup', () => fetchRaw(s, me, d), .8];
+  if (J === 0) {
+    for (let k = 0; k < ST.length; k++) if (mine('k' + k) && s.K[k].some(c => quality(c[0], c[1]) < 4)) return go('k' + k);
+    const next = () => { const need = demand(s); for (const c of [...s.K.flat(), ...s.C.filter(Boolean)]) { const j = need.indexOf(c[0]); if (j >= 0) need.splice(j, 1); } const busy = k => s.K[k].length + Object.values(s.H).flat().filter(h => h[1] === 0 && DISH[h[0]].st === k).length; return need.find(d => canMake(s, d) && busy(DISH[d].st) <= s.S[DISH[d].st]); };
+    return next() === undefined ? null : ['sup', () => { const d = next(); if (d !== undefined) fetchRaw(s, me, d); }, .8];
   }
-  if (i === 1) {
-    const need = demand(s), c = s.C.findIndex(x => x && need.includes(x[0])), g = s.G.filter(g => g.p === 1).sort((a, b) => a.pt - b.pt)[0]; if (g && (c < 0 || g.pt < 60)) return go('t' + g.tb); return c >= 0 ? go('c' + c) : null;
+  if (J === 1) {
+    const need = demand(s), c = s.C.findIndex((x, n) => x && need.includes(x[0]) && mine('c' + n)), g = s.G.filter(g => g.p === 1 && mine('t' + g.tb)).sort((a, b) => a.pt - b.pt)[0]; if (g && (c < 0 || g.pt < 60)) return go('t' + g.tb); return c >= 0 ? go('c' + c) : null;
   }
-  if (i === 2) { const g = s.G.find(g => g.p === 5); return g ? ['reg', () => { const y = payOf(s, g); checkout(s, g.id, y.gave - y.bill); }, 2.2, post(s, 2)] : null; }
-  if (i === 3) { for (let n = 0; n < s.T; n++) if (s.dt >> n & 1 && !s.W[n]) return go('t' + n, WIPE + .6); return s.or && s.or[0] === 1 ? go('truck', 1.5) : null; }
+  if (J === 2) { const g = s.G.find(g => g.p === 5); return g ? ['reg', () => { const y = payOf(s, g); checkout(s, g.id, y.gave - y.bill); }, 2.2, post(s, 2)] : null; }
+  if (J === 3) { for (let n = 0; n < s.T; n++) if (s.dt >> n & 1 && (!s.W[n] || s.W[n][0] === me) && mine('t' + n)) return go('t' + n, WIPE + .6); return s.or && s.or[0] === 1 ? go('truck', 1.5) : null; }
   const R = s.ro, V = k => s.V.find(v => v.k === k && v.p === 1), rs = [q.roast.x, l.D + .9], pit = () => go('roast', 1) && ['roast', () => { const a = describe(s, h, 'roast'); if (a && a.op !== 'trade') interact(s, me, 'roast', 1); }, 1, rs];
   if (R && (R[0] >= ROAST_T || R[1] > 8)) return pit();
   const m = V(0), sh = V(1), r = V(2); if (m && s.st[5] >= m.v) return ['meat', () => sellMeat(s, m.id, m.v), 2, [q.meat.x, l.D - 1]];
@@ -403,8 +447,8 @@ function think(s, i) {
 }
 function staffStep(s, dt) {
   for (const e of s.E) if (e && e.wk && !e.j) e.wk = 0; // بعد ما ينتقل المضيف
-  for (const n in s.W) if (s.W[n][0] === 'e3' && !(s.em[3] && s.E[3] && s.E[3].wk)) delete s.W[n];
-  for (let i = 0; i < 5; i++) {
+  for (const n in s.W) { const q = /^e\d$/.test(s.W[n][0]) && +s.W[n][0][1]; if (q !== false && !(s.em[q] && s.E[q] && s.E[q].wk)) delete s.W[n]; }
+  for (let i = 0; i < SN; i++) {
     if (!s.em[i]) { if (s.E[i]) { s.E[i] = null; delete s.H['e' + i]; } continue; }
     const l = layout(s.L), e = s.E[i] || (s.E[i] = { x: 7.9, z: l.D - .6, r: Math.PI, mv: 0 }), lv = s.em[i]; e.cd = (e.cd || 0) - dt;
     if (e.cd <= 0 && !e.wk) {
@@ -417,7 +461,7 @@ function staffStep(s, dt) {
     }
     let left = dt * (lv > 1 ? 3.2 : 2.4) * (e.z > l.D || e.x < 0 ? 1.45 : 1); e.mv = 0;
     while (e.p && e.p.length && left > 0) { const [x, z] = e.p[0], a = x - e.x, b = z - e.z, d = Math.hypot(a, b); if (d > .01) e.r = Math.atan2(a, b); if (d <= left) { e.x = x; e.z = z; left -= d; e.p.shift(); } else { e.x += a / d * left; e.z += b / d * left; left = 0; } e.mv = 1; }
-    if (!e.mv && e.j) { if (e.f) e.r = Math.atan2(e.f[0] - e.x, e.f[1] - e.z); e.wk = (e.wk || 0) + dt; const need = e.j[2] / (lv > 1 ? 1.6 : 1), tn = i === 3 && /^t\d/.test(e.j[0]) ? e.j[0].slice(1) : ''; if (tn && (!s.W[tn] || s.W[tn][0] === 'e3')) { if (e.wk > need) delete s.W[tn]; else s.W[tn] = ['e3', (1 - e.wk / need) * WIPE]; } if (e.wk > need) { e.wk = 0; const f = e.j[1]; e.j = null; e.p = null; e.cd = .1; f(); } }
+    if (!e.mv && e.j) { if (e.f) e.r = Math.atan2(e.f[0] - e.x, e.f[1] - e.z); e.wk = (e.wk || 0) + dt; const need = e.j[2] / (lv > 1 ? 1.6 : 1), tn = ROLE[i] === 3 && /^t\d/.test(e.j[0]) ? e.j[0].slice(1) : ''; if (tn && (!s.W[tn] || s.W[tn][0] === 'e' + i)) { if (e.wk > need) delete s.W[tn]; else s.W[tn] = ['e' + i, (1 - e.wk / need) * WIPE]; } if (e.wk > need) { e.wk = 0; const f = e.j[1]; e.j = null; e.p = null; e.cd = .1; f(); } }
   }
 }
 
@@ -442,21 +486,21 @@ function step(s, dt, players) {
     if (s.tm > 75 && (s.jt -= dt) <= 0) { s.jt = 50 + Math.random() * 30; const f = HOMES.map((_, i) => i).filter(i => !s.J.some(j => j.h === i)); if (s.J.length < 2) { const h = f[Math.random() * f.length | 0]; s.J.push({ h, t: 160, p: 220 + 10 * (Math.random() * 7 | 0) }); const r = layout(s.L).reg; ev(s, 'job', r.x, r.z); } }
   }
   staffStep(s, dt);
-  for (const n in s.W) { const w = s.W[n]; if (w[0] !== 'e3' && (w[1] -= dt) <= 0) { delete s.W[n]; s.dt &= ~(1 << n); const p = tablePos(s, +n); ev(s, 'clean', p.x, p.z); } }
+  for (const n in s.W) { const w = s.W[n]; if (!/^e\d$/.test(w[0]) && (w[1] -= dt) <= 0) { delete s.W[n]; s.dt &= ~(1 << n); const p = tablePos(s, +n); ev(s, 'clean', p.x, p.z); } }
   if (s.ph === 1) {
     s.tm -= dt; s.sp -= dt;
     if (s.tm > 0 && s.sp <= 0) {
       const free = []; for (let i = 0; i < s.T; i++) if (!(s.dt >> i & 1) && !s.G.some(g => g.tb === i && g.p < 4)) free.push(i);
       const crowd = [1.35, 1, .72][Math.min(3, Math.max(1, players + (hands(s) > 1) + (hands(s) > 3))) - 1];
       if (free.length && DISH.some((_, i) => canMake(s, i))) {
-        const menu = DISH.flatMap((_, i) => canMake(s, i) ? Array(Math.max(2, 9 - 2 * s.pr[i])).fill(i) : []), n = Math.random() < .25 + .08 * s.L ? 2 : 1, o = [];
+        const menu = DISH.flatMap((_, i) => canMake(s, i) ? Array(Math.max(1, Math.min(24, Math.round(10 * Math.exp(-.3 * over(s, i) - .6 * Math.min(0, markup(s, i))))))).fill(i) : []), all = DISH.map((_, i) => i).filter(i => canMake(s, i)), dear = all.reduce((t, i) => t + over(s, i) + Math.min(0, markup(s, i)) * 3, 0) / all.length, n = Math.random() < .25 + .08 * s.L ? 2 : 1, o = [];
         for (let i = 0; i < n; i++) o.push(menu[Math.random() * menu.length | 0]);
         const tb = free[Math.random() * free.length | 0];
         s.G.push({ id: s.ni++, tb, n, lk: Math.random() * 1e4 | 0, p: 0, w: walkTime(s, tb), pt: 100, o, sv: 0, q: 0 });
-        s.sp = 1.15 * Math.max(4.5, (17 - s.T * .9 - s.r * .06)) * crowd * (.8 + Math.random() * .4);
+        s.sp = 1.15 * Math.max(4.5 - Math.max(0, s.T - 12) * .12, (17 - s.T * .9 - s.r * .06)) * Math.max(.75, 1 + .14 * dear) * crowd * (.8 + Math.random() * .4);
       } else s.sp = 1.5;
     }
-    if (s.tm <= 0) { s.tm = 0; if (!s.G.length && !s.V.some(v => v.p < 2)) { s.ph = 2; const w = wages(s); s.sm[5] = w; s.m = Math.max(Math.min(s.m, -DEBT), s.m - w); ev(s, 'bell', 7.9, layout(s.L).D); } }
+    if (s.tm <= 0) { s.tm = 0; if (!s.G.length && !s.V.some(v => v.p < 2)) { s.ph = 2; s.bt = pad([], GN); GOODS.forEach((g, i) => { if (g.f) { const v = Math.floor(s.st[i] * [.3, .12, 0][s.u[6]]); s.st[i] -= v; s.sm[6] += v; } }); const w = wages(s); s.sm[5] = w; s.m = Math.max(Math.min(s.m, -DEBT), s.m - w); ev(s, 'bell', 7.9, layout(s.L).D); } }
   }
   const calm = .9 * (1 - Math.min(.35, decorScore(s) * .025)) * (1 + .55 * darkness(s));
   for (const g of s.G) {
@@ -481,6 +525,6 @@ const r2 = v => Math.round(v * 100) / 100;
 const pack = s => ({ ...s, W: Object.fromEntries(Object.entries(s.W).map(([n, w]) => [n, [w[0], r1(w[1])]])), E: s.E.map(e => e ? [r2(e.x), r2(e.z), r2(e.r), e.mv, e.wk ? 1 : 0] : 0), ro: s.ro && s.ro.map(r1), jt: r1(s.jt), J: s.J.map(j => ({ ...j, t: Math.round(j.t) })), t: r1(s.t), tm: r1(s.tm), sp: r1(s.sp), m: Math.round(s.m), or: s.or && [s.or[0], r1(s.or[1]), s.or[2]], vs: s.vs.map(r1), V: s.V.map(v => [v.id, v.k, v.lk, v.p, r1(v.w), Math.round(v.pt), v.v, v.x, v.a]), K: s.K.map(k => k.map(c => [c[0], r1(c[1])])),
   G: s.G.map(g => [g.id, g.tb, g.n, g.lk, g.p, r1(g.w), Math.round(g.pt), g.o, g.sv, g.q]) });
 // حالة من نسخة أقدم: كمّل الناقص
-const fill = s => { s.W = s.W || {}; s.ps = cleanPs(s.ps); s.em = pad(s.em, 5); s.sh = pad(s.sh, 3); s.u = pad(s.u, 5); s.vs = pad(s.vs, 3, 9); s.sm = pad(s.sm, 6); s.J = s.J || []; s.ro = s.ro || null; s.rp = s.rp || 0; s.jt = Number.isFinite(s.jt) ? s.jt : 30; s.tr = s.tr || parkCar(s); return s; };
+const fill = s => { while (s.K.length < ST.length) s.K.push([]); s.S = pad(s.S, ST.length); s.W = s.W || {}; s.ps = cleanPs(s.ps); s.em = pad(s.em, SN); s.sh = pad(s.sh, 3); s.u = pad(s.u, 7); s.bt = pad(s.bt, GN); s.st = pad(s.st, GN); s.pr = pad(s.pr, DISH.length); s.ol = pad(s.ol, GN); s.vs = pad(s.vs, 3, 9); s.sm = pad(s.sm, 7); s.J = s.J || []; s.ro = s.ro || null; s.rp = s.rp || 0; s.jt = Number.isFinite(s.jt) ? s.jt : 30; s.tr = s.tr || parkCar(s); s.tr.g = pad(s.tr.g, GN); if (s.or) s.or[2] = pad(s.or[2], GN); return s; };
 const unpack = o => fill({ ...JSON.parse(JSON.stringify(o)), E: (o.E || []).map(e => e ? { x: e[0], z: e[1], r: e[2], mv: e[3], wk: e[4] ? .01 : 0 } : null), V: o.V.map(v => ({ id: v[0], k: v[1], lk: v[2], p: v[3], w: v[4], pt: v[5], v: v[6], x: v[7], a: v[8] })), G: o.G.map(g => ({ id: g[0], tb: g[1], n: g[2], lk: g[3], p: g[4], w: g[5], pt: g[6], o: [...g[7]], sv: g[8], q: g[9] })) });
-if (typeof module !== 'undefined') module.exports = { DISH, newState, step, command, describe, pack, unpack, targets, quality, layout, tablePos, price, cap, buy, saveOf, KPOS, NEED, GOODS, payOf, canMake, orderCost, street, priceOf, STAFF, wages, solids, isFree, itemsOf, basePos, posOf, placeErr, findSpot, settle, gains, after, HOMES, homeX, WIPE, ROAST_T, TRAY };
+if (typeof module !== 'undefined') module.exports = { DISH, newState, step, command, describe, pack, unpack, targets, quality, layout, tablePos, price, cap, buy, saveOf, KPOS, NEED, GOODS, payOf, canMake, orderCost, street, priceOf, STAFF, wages, solids, isFree, itemsOf, basePos, posOf, placeErr, findSpot, settle, gains, after, HOMES, homeX, WIPE, ROAST_T, TRAY, mkt, maxBox, storeCap, costOf, fair, over, portions, EXPAND, TABLE_MAX, kdoors, UP, DECOR };
