@@ -1,6 +1,6 @@
 // الصوت كله مولّد بالكود: عود (وتر مشدود)، ناي، دربكة، ومؤثرات المطعم والشارع. لا يوجد ملفات صوت.
 const Sound = (() => {
-  let ac, out, music, fx, wet, noise, timer = 0, vol = { m: .7, f: .8 }, on = true;
+  let ac, out, music, fx, wet, noise, timer = 0, vol = { m: .7, f: .8 }, on = true, dk = 0;
   try { vol = { ...vol, ...JSON.parse(localStorage.getItem('hara-vol') || '{}') }; } catch { }
   const amb = {}, st = { night: 0, guests: 0, cook: 0, water: 0, smoke: 0, sheep: 0, near: 0 };
 
@@ -15,7 +15,7 @@ const Sound = (() => {
     for (const [k, type, f, q] of [['sizzle', 'highpass', 4200, .4], ['murmur', 'bandpass', 420, .8], ['water', 'bandpass', 1500, .5], ['street', 'lowpass', 260, .3]]) { const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise; s.loop = true; s.playbackRate.value = k === 'murmur' ? .6 : 1; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(fx); s.start(); amb[k] = g; }
     levels(); timer = setInterval(tick, 150);
   }
-  function levels() { if (!ac) return; out.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, .05); music.gain.setTargetAtTime(vol.m * 1.25, ac.currentTime, .1); fx.gain.setTargetAtTime(vol.f, ac.currentTime, .1); }
+  function levels() { if (!ac) return; out.gain.setTargetAtTime(on ? 1 : 0, ac.currentTime, .05); music.gain.setTargetAtTime(vol.m * 1.25 * (dk ? .3 : 1), ac.currentTime, .1); fx.gain.setTargetAtTime(vol.f * (dk ? .55 : 1), ac.currentTime, .1); }
 
   // ---- آلات ----
   const plucks = {};
@@ -83,7 +83,7 @@ const Sound = (() => {
   };
   document.addEventListener('visibilitychange', () => { if (ac) document.hidden ? ac.suspend() : ac.resume(); });
   return {
-    play(n) { if (on && ac && ac.state === 'running' && S[n]) S[n](); }, wake() { try { if (!ac) setup(); if (ac.state !== 'running') ac.resume(); } catch (e) { console.warn(e); } }, set(o) { Object.assign(st, o); }, vol,
+    play(n) { if (on && ac && ac.state === 'running' && S[n]) S[n](); }, wake() { try { if (!ac) setup(); if (ac.state !== 'running') ac.resume(); } catch (e) { console.warn(e); } }, set(o) { Object.assign(st, o); }, vol, get ac() { return ac; }, duck(v) { if (v !== dk) { dk = v; levels(); } }, // لما حدا يحكي بيوطى صوت اللعبة
     level(k, v) { vol[k] = v; try { localStorage.setItem('hara-vol', JSON.stringify(vol)); } catch { } levels(); }, get bars() { return bar; },
     async render(sec, night) { const O = OfflineAudioContext, W = window.AudioContext, c = new O(2, 44100 * sec, 44100); window.AudioContext = function () { return c; }; setup(); window.AudioContext = W; clearInterval(timer); st.night = night; bar = 2; next = .1; while (next < sec) phrase(); return c.startRendering(); }
   };

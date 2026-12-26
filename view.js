@@ -290,6 +290,11 @@ const View = (() => {
     if (dc[2] > 2) { const r = rnd(12), vine = (x, y, z) => { const f = r() < .55, o = orb(.0519 - .02, .6, 2, f ? ['#8e1f56', '#c23a7c', '#e070a4'] : ['#28501c', '#41742c', '#6b9a48'], x, y, z, r() * 9 | 0); o.scale.set(2.1, 1.4, 1.4); add(o); }; for (let i = 0; i < 230; i++) { const u = r(); vine(W - 3.6 + u * 3.7, 3.15 - r() * r() * (.4 + u * 1.3), .03 + r() * .22); } for (let i = 0; i < 170; i++) { const u = r(); vine(.03 + r() * .22, 3.15 - r() * r() * (.4 + u), D - 2.8 + u * 2.8); } }
     buildStreet(s, l); bake(world); need = true; if (spitMeat) bake(spitMeat); scene.add(world);
   }
+  // علامة المايك فوق راس اللي فاتحه، وبتنوّر وهو عم يحكي
+  function micMark(x, y, talk, t) {
+    cx.save(); cx.translate(x, y); if (talk) { cx.globalAlpha = .4; cx.fillStyle = '#7be36a'; cx.beginPath(); cx.arc(0, 0, 15 + Math.sin(t * 9) * 2.5, 0, 7); cx.fill(); cx.globalAlpha = 1; }
+    cx.fillStyle = talk ? '#2f8a35' : '#3a1c0d'; cx.beginPath(); cx.arc(0, 0, 11, 0, 7); cx.fill(); cx.strokeStyle = cx.fillStyle = '#fff'; cx.lineWidth = 1.6; cx.lineCap = 'round'; cx.beginPath(); cx.moveTo(0, -4); cx.lineTo(0, -1); cx.lineWidth = 5; cx.stroke(); cx.lineWidth = 1.6; cx.beginPath(); cx.arc(0, -1, 4.6, .25, 2.9); cx.moveTo(0, 3.8); cx.lineTo(0, 6.4); cx.stroke(); cx.restore();
+  }
   const lvl = (s, i) => s.st[i] < 1 ? 0 : Math.min(3, 1 + Math.floor(s.st[i] / (storeCap(s) * .22)));
   function stock(s) { // صناديق الرف حسب الكمية الحقيقية
     const l = GOODS.map((_, i) => i).filter(i => i !== 8 && NEED.some((n, d) => has(s, d) && n.some(x => x[0] === i))), k = l.map(i => i + ':' + lvl(s, i)).join(); if (k === stockK || !world) return; stockK = k; if (stockG) { world.remove(stockG); stockG.traverse(m => m.userData.baked && m.geometry.dispose()); }
@@ -655,7 +660,7 @@ const View = (() => {
       else { cx.fillStyle = '#e8a92a'; cx.beginPath(); cx.arc(x + sh, y - 31, 13, 0, 7); cx.fill(); cx.strokeStyle = '#a8690e'; cx.lineWidth = 3; cx.stroke(); cx.beginPath(); cx.arc(x + sh, y - 31, 6, 0, 7); cx.stroke(); }
       cx.fillStyle = '#e5d6b8'; rr(x + sh - w / 2 + 7, y - 10, w - 14, 5, 2.5); cx.fill(); cx.fillStyle = pc(g.pt); rr(x + sh - w / 2 + 7, y - 10, Math.max(3, (w - 14) * g.pt / 100), 5, 2.5); cx.fill();
     }
-    for (const p of players) { const [x, y] = proj(p.sx, 2.12, p.sz); text(p.name, x, y, 16, '#fff', ['#8f1f17', '#124f86', '#1a6a2c'][p.slot]); }
+    for (const p of players) { const [x, y] = proj(p.sx, 2.12, p.sz); text(p.name, x, y, 16, '#fff', ['#8f1f17', '#124f86', '#1a6a2c'][p.slot]); if (p.mc) micMark(x, y - 24, p.mc > 1, t); }
     // أحداث
     if (lastE < 0) lastE = s.ne - 1; const fresh = s.e.filter(e => e[0] > lastE); lastE = s.ne - 1;
     for (const [, ty, x, z, v] of fresh) {
