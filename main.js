@@ -57,8 +57,8 @@ function netTick(now) {
 }
 function send(force) {
   const now = performance.now(); if (!room || (!force && now - lastSend < 85)) return; lastSend = now;
-  const o = { pl: 1, j: joined, n: me.name, l: me.look, p: [+me.x.toFixed(2), +me.z.toFixed(2), +me.r.toFixed(2), me.mv], a: acts, k: Math.floor(now / 1000) };
-  if (host) { const ids = new Set([self(), ...crew().map(p => p.id)]); if (S.tr.d && !ids.has(S.tr.d)) S.tr = { ...parkCar(S), g: S.tr.g, l: S.tr.l }; for (const k of Object.keys(S.H)) if (!ids.has(k) && !/^e\d$/.test(k)) { delete S.H[k]; delete S.A[k]; } o.s = pack(S); }
+  const o = { pl: 1, j: joined, n: me.name, l: me.look, p: [+me.x.toFixed(2), +me.z.toFixed(2), +me.r.toFixed(2), me.mv], a: acts, k: Math.floor(now / 1000), w: S.ph === 2 && S.by === self() ? wView() : 0 };
+  if (host) { const ids = new Set([self(), ...crew().map(p => p.id)]); if (S.by && !ids.has(S.by)) S.by = null; if (S.tr.d && !ids.has(S.tr.d)) S.tr = { ...parkCar(S), g: S.tr.g, l: S.tr.l }; for (const k of Object.keys(S.H)) if (!ids.has(k) && !/^e\d$/.test(k)) { delete S.H[k]; delete S.A[k]; } o.s = pack(S); }
   room.presence(o).catch(() => { });
 }
 function act(...a) { const c = [++seq, ...a]; if (host) command(S, self(), c); else { acts = [...acts, c].slice(-6); send(true); } }
@@ -108,8 +108,8 @@ $('act').onpointerdown = e => { e.preventDefault(); Sound.wake(); press(); };
 
 // ---------- الواجهة ----------
 const icon = d => View.icons[d].url || (View.icons[d].url = View.icons[d].toDataURL());
-function closeAll() { if (pl) endPlace(); for (const i of ['supply', 'shop', 'cash', 'scale', 'deal', 'book', 'prices', 'snd', 'help', 'fs']) $(i).hidden = true; if (S && S.ph !== 2) $('sum').hidden = true; }
-document.querySelectorAll('[data-close]').forEach(b => b.onclick = closeAll);
+function closeAll() { if (watching()) return; if (pl) endPlace(); for (const i of ['supply', 'shop', 'cash', 'scale', 'deal', 'book', 'prices', 'snd', 'help', 'fs']) $(i).hidden = true; if (S && S.ph !== 2) $('sum').hidden = true; }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { if (!$('shop').hidden) doneShop(); closeAll(); });
 function openSupply() {
   const want = {}; S.G.forEach(g => g.p === 2 && g.o.forEach((d, i) => { if (!(g.sv >> i & 1)) want[d] = (want[d] || 0) + 1; }));
   $('dishes').innerHTML = DISH.map((d, i) => i).sort((a, b) => (want[b] ? 1 : 0) - (want[a] ? 1 : 0)).map(i => [DISH[i], i]).map(([d, i]) => has(S, i) ? `<button data-d="${i}" ${canMake(S, i) ? '' : 'disabled style="opacity:.5"'} class="${want[i] ? 'want' : ''}">${want[i] ? `<i>${want[i]}</i>` : ''}<img src="${icon(i)}" alt="">${d.n}<small>${canMake(S, i) ? `${ST_NAME[d.st]}، بيكفي ${portions(S, i)}` : 'خلص: ' + NEED[i].filter(([g, n]) => S.st[g] < n).map(([g]) => GOODS[g].n).join(' و')}</small></button>` : '').join(''); $('supply').hidden = false;
@@ -132,12 +132,12 @@ function shop() {
     : tab === 'paint' ? pick3('floor', FLOOR.slice(0, S.dc[0] + 1), S.fl, i => View.pic('floor', i, i)) + pick3('paint', PAINT.map(p => p[0]), S.wl[0], i => View.wallPic(i, 0)) + pick3('art', ART.map(p => p[0]), S.wl[1], i => View.wallPic(S.wl[0], i))
     : moveB + DECOR.map((d, i) => row('decor', i, d.n + (d.d.length > 1 ? ` (${Math.min(d.d.length, S.dc[i] + 1)} من ${d.d.length})` : ''), (d.d[S.dc[i]] || d.d[d.d.length - 1]) + '. بقشيش أعلى وزباين أصبر', View.pic('decor', i, Math.min(d.d.length, S.dc[i] + 1)))).join('');
 }
-$('shopL').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.f) { const i = +b.dataset.f; if (fireId === i) { act('fi', i); fireId = -1; } else fireId = i; shopK = ''; shop(); return; } if (b && b.dataset.sect) { sect = +b.dataset.sect; $('shopL').scrollTop = 0; return shop(); } if (b && 'arr' in b.dataset) return startPlace(); if (b && !b.disabled) { const k = b.dataset.k, i = +b.dataset.i; if (gains(S, k, i).length) startPlace(k, i); else act('b', k, i); } };
-document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; $('shopL').scrollTop = 0; shop(); });
-const openShop = () => { shopK = ''; shop(); $('shop').hidden = false; }; $('shopB').onclick = openShop; $('sumShop').onclick = openShop;
+$('shopL').onclick = e => { if (watching()) return; const b = e.target.closest('button'); if (b && b.dataset.f) { const i = +b.dataset.f; if (fireId === i) { act('fi', i); fireId = -1; } else fireId = i; shopK = ''; shop(); return; } if (b && b.dataset.sect) { sect = +b.dataset.sect; $('shopL').scrollTop = 0; return shop(); } if (b && 'arr' in b.dataset) return startPlace(); if (b && !b.disabled) { const k = b.dataset.k, i = +b.dataset.i; if (gains(S, k, i).length) startPlace(k, i); else act('b', k, i); } };
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { if (watching()) return; tab = b.dataset.tab; $('shopL').scrollTop = 0; shop(); });
+const openShop = () => { if (!takeShop()) return; shopK = ''; shop(); $('shop').hidden = false; }; $('shopB').onclick = openShop; $('sumShop').onclick = openShop;
 $('sndB').onclick = () => { Sound.wake(); closeAll(); sndUI(); $('snd').hidden = false; };
-function sndUI() { $('sndL').innerHTML = [['m', 'الموسيقى', 'عود وناي ودربكة'], ['f', 'أصوات المطعم', 'الطبخ والناس والشارع']].map(([k, n, d]) => `<div class="row"><div><b>${n}</b><span>${d}</span></div><div class="lev" style="flex:none">${[[0, 'بلا'], [.35, 'واطي'], [.7, 'وسط'], [1, 'عالي']].map(([v, t]) => `<button data-v="${k},${v}" aria-pressed="${Math.abs(Sound.vol[k] - v) < .15}">${t}</button>`).join('')}</div></div>`).join('') + (window.Hara ? `<div class="row"><div><b>أصحابي</b><span>أصوات اللي فاتحين المايك</span></div><div class="lev" style="flex:none">${[[1, 'اسمعهم'], [0, 'اكتمهم']].map(([v, t]) => `<button data-hear="${v}" aria-pressed="${Hara.hear === v}">${t}</button>`).join('')}</div></div>` : ''); $('wave').style.display = Sound.vol.m + Sound.vol.f ? '' : 'none'; }
-$('sndL').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.hear) { Hara.hear = +b.dataset.hear; return sndUI(); } if (b) { const [k, v] = b.dataset.v.split(','); Sound.level(k, +v); sndUI(); Sound.play('ding'); } };
+function sndUI() { $('sndL').innerHTML = [['m', 'الموسيقى', 'عود وناي ودربكة'], ['f', 'أصوات المطعم', 'الطبخ والناس والشارع']].map(([k, n, d]) => `<div class="row"><div><b>${n}</b><span>${d}</span></div><div class="lev" style="flex:none">${[[0, 'بلا'], [.35, 'واطي'], [.7, 'وسط'], [1, 'عالي']].map(([v, t]) => `<button data-v="${k},${v}" aria-pressed="${Math.abs(Sound.vol[k] - v) < .15}">${t}</button>`).join('')}</div></div>`).join('') + `<div class="row"><div><b>شكل اللعبة</b><span>التلقائي بيخفف إذا الجوال تعب</span></div><div class="lev" style="flex:none">${[[0, 'تلقائي'], [1, 'خفيف'], [3, 'سينمائي']].map(([v, t]) => `<button data-gfx="${v}" aria-pressed="${View.gfx === v}">${t}</button>`).join('')}</div></div>` + (window.Hara ? `<div class="row"><div><b>أصحابي</b><span>أصوات اللي فاتحين المايك</span></div><div class="lev" style="flex:none">${[[1, 'اسمعهم'], [0, 'اكتمهم']].map(([v, t]) => `<button data-hear="${v}" aria-pressed="${Hara.hear === v}">${t}</button>`).join('')}</div></div>` : ''); $('wave').style.display = Sound.vol.m + Sound.vol.f ? '' : 'none'; }
+$('sndL').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.gfx) { View.setGfx(+b.dataset.gfx); return sndUI(); } if (b && b.dataset.hear) { Hara.hear = +b.dataset.hear; return sndUI(); } if (b) { const [k, v] = b.dataset.v.split(','); Sound.level(k, +v); sndUI(); Sound.play('ding'); } };
 document.querySelectorAll('.full').forEach(b => b.onclick = async e => { e.preventDefault(); if (!await Screen.full()) { closeAll(); $('fs').hidden = false; } }); $('fsOk').onclick = () => $('fs').hidden = true;
 $('helpB').onclick = () => { closeAll(); $('help').hidden = false; }; $('again').onclick = () => location.reload(); View.onlost = () => { if (playing) save(); $('lost').hidden = false; };
 
@@ -182,7 +182,7 @@ $('bookB').onclick = openBook;
 const uses = i => i === 8 ? S.sh[1] : i === 5 && S.sh[0] || NEED.some((n, d) => has(S, d) && n.some(x => x[0] === i));
 function bookUI() {
   cart = cart.map((v, i) => Math.min(v, maxBox(S, i, atMk))); const c = orderCost(S, cart, atMk), left = carBox(S) - sum(S.tr.g) - sum(cart); $('bookT').textContent = atMk ? 'سوق الجملة' : atShop ? 'دكان أبو محمود' : 'دفتر الطلبيات'; $('bookM').textContent = Math.round(S.m) + ' ليرة';
-  $('bookL').innerHTML = `<p style="margin:0 4px 6px">${atMk ? 'بسوق الجملة كل البضاعة موجودة.' : 'أسعار التاجر وكمياته بتتغير كل يوم.'} المخزن بيوسع ${storeCap(S)} من كل نوع.</p>` + GOODS.map((g, i) => uses(i) ? `<div class="row ${S.st[i] < (i === 8 ? 1 : 5) ? 'low' : ''}"><img src="${View.goodsIc[i].toDataURL()}" alt=""><div><b>${g.n}</b><span>عندك <strong>${r1(S.st[i])}</strong>${g.f ? '، طازة وبتخرب' : ''}. ${i === 8 ? 'الواحد' : 'صندوق ' + g.b} بـ ${Math.ceil(boxCost(S, i, atMk))}${i === 8 ? '' : mkt(S, i).p > 1.1 ? ' <u class="up">غالي اليوم</u>' : mkt(S, i).p < .95 ? ' <u class="dn">رخيص اليوم</u>' : ''}${i === 8 || atMk ? '' : mkt(S, i).n ? `. عند التاجر ${mkt(S, i).n}` : '. <u class="up">مقطوع اليوم</u>'}</span></div><div class="step" style="flex:none"><button data-g="${i},-1" aria-label="نقّص">−</button><b>${cart[i]}</b><button data-g="${i},1" aria-label="زيد">+</button></div></div>` : '').join('') + (S.lg.length ? `<p class="log">آخر الطلبيات: ${S.lg.map(([d, c, n]) => `يوم ${num(d)}، ${num(n)} صناديق بـ ${num(c)}`).join(' | ')}</p>` : '');
+  $('bookL').innerHTML = `<p style="margin:0 4px 6px">${atMk ? 'بسوق الجملة كل البضاعة موجودة.' : 'البضاعة دايماً موجودة، والأسعار بتتغير كل يوم.'} المخزن بيوسع ${storeCap(S)} من كل نوع.</p>` + GOODS.map((g, i) => uses(i) ? `<div class="row ${S.st[i] < (i === 8 ? 1 : 5) ? 'low' : ''}"><img src="${View.goodsIc[i].toDataURL()}" alt=""><div><b>${g.n}</b><span>عندك <strong>${r1(S.st[i])}</strong>${g.f ? '، طازة وبتخرب' : ''}. ${i === 8 ? 'الواحد' : 'صندوق ' + g.b} بـ ${Math.ceil(boxCost(S, i, atMk))}${i === 8 ? '' : mkt(S, i).p > 1.1 ? ' <u class="up">غالي اليوم</u>' : mkt(S, i).p < .95 ? ' <u class="dn">رخيص اليوم</u>' : ''}</span></div><div class="step" style="flex:none"><button data-g="${i},-1" aria-label="نقّص">−</button><b>${cart[i]}</b><button data-g="${i},1" aria-label="زيد">+</button></div></div>` : '').join('') + (S.lg.length ? `<p class="log">آخر الطلبيات: ${S.lg.map(([d, c, n]) => `يوم ${num(d)}، ${num(n)} صناديق بـ ${num(c)}`).join(' | ')}</p>` : '');
   const over = S.m - c < -DEBT, full = atMk && left < 0, way = S.or && !atShop; $('bookS').textContent = way ? 'في طلبية بالطريق، استنى لتوصل' : full ? 'السيارة ما بتوسع كل هاد' : over ? 'التاجر ما بيدينك أكثر من ' + DEBT + ' ليرة' : c ? `المجموع ${c} ليرة. ${atMk ? `بتتحمّل بالسيارة، ضايل مكان لـ ${left}` : atShop ? 'بتاخذها معك فوراً' : 'بتوصل بالسيارة لقدّام الباب'}` : atMk ? `أرخص بـ 35%. السيارة بتوسع ${left} صندوق` : 'زيد الصناديق اللي بدك ياها';
   $('bookO').textContent = atShop ? 'اشتري' : 'اطلب'; $('bookO').disabled = !c || over || way || full; $('bookR').disabled = !S.ol.some(v => v); $('bookA').textContent = S.au ? 'طلب تلقائي كل صبح: شغّال' : 'طلب تلقائي كل صبح: مطفي';
 }
@@ -194,9 +194,9 @@ $('bookR').onclick = () => { cart = S.ol.map((v, i) => uses(i) ? Math.min(v, max
 let pl = null; const PM = ['تمام، المكان مناسب', 'المكان مش فاضي', 'هيك بيسكّر الطريق'];
 function startPlace(kind, i) {
   closeAll(); const l = layout(S.L); pl = { id: null, x: 0, z: 0, err: 0, cx: Math.max(6, Math.min(l.W - 2, me.x)), cz: Math.min(l.D + 1, me.z), got: [], ptr: null, mv: {}, st: S }; keys.KeyW = 0; joy.x = joy.y = 0;
-  if (kind) { pl.buy = [kind, i]; pl.ids = gains(S, kind, i); pl.pend = true; if (!nextItem()) return; } $('place').hidden = false; $('app').classList.add('placing'); View.setPlace(pl); placeUI();
+  if (S.ph === 2) $('sum').hidden = true; if (kind) { pl.buy = [kind, i]; pl.ids = gains(S, kind, i); pl.pend = true; if (!nextItem()) return; } $('place').hidden = false; $('app').classList.add('placing'); View.setPlace(pl); placeUI();
 }
-function endPlace() { pl = null; View.setPlace(null); $('place').hidden = true; $('app').classList.remove('placing'); }
+function endPlace() { pl = null; View.setPlace(null); $('place').hidden = true; $('app').classList.remove('placing'); if (S.ph === 2 && S.by === self()) { shopK = ''; shop(); $('shop').hidden = false; } }
 function trial() { const now = performance.now(), t = pl.buy ? after(S, ...pl.buy) : { ...S, ps: { ...S.ps }, sk: [] }; for (const [k, x, z] of pl.got) t.ps[k] = [x, z]; for (const k in pl.mv) if (now < pl.mv[k][2]) t.ps[k] = pl.mv[k].slice(0, 2); if (pl.buy) t.sk = pl.ids.slice(pl.got.length + 1); return t; }
 function nextItem() {
   pl.id = pl.ids[pl.got.length]; pl.st = trial(); const b = basePos(pl.st, pl.id), p = placeErr(pl.st, pl.id, b[0], b[1]) ? findSpot(pl.st, pl.id) : b;
@@ -204,12 +204,12 @@ function nextItem() {
 }
 function placeUI(msg) {
   const n = pl.buy && pl.ids.length, t = pl.buy ? `${itemName(pl.id)}${n > 1 ? ` ${pl.got.length + 1} من ${n}` : ''}` : pl.id ? itemName(pl.id) : 'رتّب المكان', d = msg || (pl.id ? PM[pl.err] : 'اسحب أي غرض. ولتشوف باقي المكان اسحب الأرض'), k = [t, d, pl.err, !!pl.id].join(); if (k === pl.ui) return; pl.ui = k;
-  $('placeT').textContent = t; $('placeD').textContent = d; $('placeM').className = msg || (pl.id && pl.err) ? 'bad' : pl.id ? 'good' : ''; $('placeOk').hidden = false; $('placeOk').textContent = pl.buy ? 'حطه هون' : 'خلصت'; $('placeOk').disabled = !!pl.buy && pl.err > 0; $('placeNo').hidden = !pl.buy;
+  $('placeB').hidden = !!pl.watch; $('placeT').textContent = (pl.watch ? pl.watch + ': ' : '') + t; $('placeD').textContent = pl.watch ? (pl.id ? 'عم ننقّي المكان المناسب' : 'ترتيب المكان شغّال') : d; $('placeM').className = msg || (pl.id && pl.err) ? 'bad' : pl.id ? 'good' : ''; $('placeOk').hidden = false; $('placeOk').textContent = pl.buy ? 'حطه هون' : 'خلصت'; $('placeOk').disabled = !!pl.buy && pl.err > 0; $('placeNo').hidden = !pl.buy;
 }
 const snapTo = v => Math.round(v * 10) / 10, itemAt = (x, z, pad) => itemsOf(pl.st).map(id => { const p = posOf(pl.st, id), [a, b] = sizeOf(id); return { id, p, in: Math.abs(x - p[0]) < a + pad && Math.abs(z - p[1]) < b + pad, d: Math.hypot(x - p[0], z - p[1]) + (id[0] === 'r' ? 50 : 0) }; }).filter(o => o.in).sort((a, b) => a.d - b.d)[0];
 const pz = $('place');
 pz.onpointerdown = e => {
-  if (!pl || pl.ptr || e.target.closest('button')) return; try { pz.setPointerCapture(e.pointerId); } catch { } const [px, py] = Screen.at(e), g = View.ground(px, py), o = pl.ptr = { id: e.pointerId, px, py, sx: px, sy: py, g, moved: 0 }; pl.note = '';
+  if (!pl || pl.watch || pl.ptr || e.target.closest('button')) return; try { pz.setPointerCapture(e.pointerId); } catch { } const [px, py] = Screen.at(e), g = View.ground(px, py), o = pl.ptr = { id: e.pointerId, px, py, sx: px, sy: py, g, moved: 0 }; pl.note = '';
   if (pl.buy) { const [a, b] = sizeOf(pl.id); if (Math.abs(g[0] - pl.x) < a + .5 && Math.abs(g[1] - pl.z) < b + .5) o.off = [pl.x - g[0], pl.z - g[1]]; }
   else { const it = itemAt(...g, .3); if (it && inUse(S, it.id)) { pl.note = it.id[0] === 't' ? 'في زباين على هالطاولة، استنى يخلصوا' : 'في أكل عليه، طلّعه أول'; Sound.play('raw'); } else if (it) { pl.id = it.id; pl.x = it.p[0]; pl.z = it.p[1]; pl.err = 0; pl.k = ''; o.off = [pl.x - g[0], pl.z - g[1]]; pl.drag = true; Sound.play('tap'); } }
 };
@@ -230,10 +230,29 @@ function placeTick(dt) {
   }
   pl.st = trial(); if (pl.id) { if (pl.buy && !gains(S, ...pl.buy).includes(pl.id)) return endPlace(); const k = pl.id + pl.x + ',' + pl.z + JSON.stringify(pl.st.ps); if (k !== pl.k) { pl.k = k; pl.err = placeErr(pl.st, pl.id, pl.x, pl.z); } } placeUI(pl.note);
 }
-$('placeNo').onclick = () => { Sound.play('tap'); endPlace(); };
-$('placeOk').onclick = () => { if (!pl) return; if (!pl.buy) { Sound.play('tap'); return endPlace(); } placeTick(0); if (!pl || pl.err) return; pl.got.push([pl.id, pl.x, pl.z]); pl.ptr = null; if (pl.got.length < pl.ids.length) { Sound.play('put'); nextItem(); return; } const [k, i] = pl.buy, got = pl.got; act('b', k, i, got); endPlace(); };
+$('placeNo').onclick = () => { if (pl && pl.watch) return; Sound.play('tap'); endPlace(); };
+$('placeOk').onclick = () => { if (!pl || pl.watch) return; if (!pl.buy) { Sound.play('tap'); return endPlace(); } placeTick(0); if (!pl || pl.err) return; pl.got.push([pl.id, pl.x, pl.z]); pl.ptr = null; if (pl.got.length < pl.ids.length) { Sound.play('put'); nextItem(); return; } const [k, i] = pl.buy, got = pl.got; act('b', k, i, got); endPlace(); };
 // إذا انحط غرض فوق لاعب، بيزيح لأقرب مكان فاضي
 let freeAt = 0; function unstick(ts) { if (ts - freeAt < 400 || car) return; freeAt = ts; const sol = SOLID(); if (free(me.x, me.z, sol)) return; for (let r = .2; r < 4; r += .2) for (let a = 0; a < 6.28; a += .4) { const x = me.x + Math.cos(a) * r, z = me.z + Math.sin(a) * r; if (free(x, z, sol)) { me.x = x; me.z = z; return; } } }
+// ---------- السوق آخر النهار: واحد بيتسوق والكل بيشوف معه ----------
+let claimT = -1e4, seenBuy = -1, wPl = false, sumK = ''; const TABS = ['dish', 'place', 'staff', 'eq', 'decor', 'paint'];
+const other = () => S && S.ph === 2 && S.by && S.by !== self() ? crew().find(p => p.id === S.by) : null, watching = () => !!other(), nameOf = id => id === self() ? me.name : String((crew().find(p => p.id === id) || { d: {} }).d.n || 'لاعب').slice(0, 12);
+const what = (k, i) => ({ dish: () => DISH[i].n, eq: () => ST_NAME[i], up: () => UP[i].n, table: () => 'طاولة جديدة', expand: () => 'توسيع المطعم', staff: () => STAFF[i].n, shop: () => SHOPS[i].n, decor: () => DECOR[i].n, floor: () => 'أرضية ' + FLOOR[i], paint: () => 'دهان ' + PAINT[i][0], art: () => 'رسمة ' + ART[i][0] }[k] || (() => ''))();
+const wView = () => { const b = $('shopL'), o = { t: TABS.indexOf(tab), c: sect, y: +(b.scrollTop / Math.max(1, b.scrollHeight - b.clientHeight)).toFixed(3), o: $('shop').hidden ? 0 : 1 }; if (pl) o.p = [pl.buy ? pl.buy[0] : '', pl.buy ? pl.buy[1] : 0, pl.id || '', +pl.x.toFixed(2), +pl.z.toFixed(2), pl.err, +pl.cx.toFixed(1), +pl.cz.toFixed(1), pl.got]; return o; };
+function takeShop() { if (S.ph !== 2) return true; if (watching()) return false; claimT = performance.now(); if (S.by !== self()) act('sh', 1); return true; }
+function doneShop() { if (S.ph === 2 && !watching()) { act('sh', 0); claimT = -1e4; } }
+const unwatch = () => { if (pl && pl.watch) { pl = null; View.setPlace(null); $('place').hidden = true; $('app').classList.remove('placing'); } $('shop').classList.remove('watch'); $('shop').hidden = true; $('placeB').hidden = false; $('shopT').textContent = 'تطوير المطعم'; };
+function watchTick(dt) {
+  const p = other(), on = !!p, sh = $('shop'); if (on !== wPl) { wPl = on; if (on) { if (pl) { pl = null; View.setPlace(null); $('place').hidden = true; $('app').classList.remove('placing'); } for (const i of ['supply', 'cash', 'scale', 'deal', 'book', 'prices', 'help']) $(i).hidden = true; Sound.play('ding'); } else unwatch(); }
+  const log = S.bl || [], top = log.length ? num(log[log.length - 1][0]) : 0; if (seenBuy < 0 || top < seenBuy) seenBuy = top; else if (top > seenBuy) { seenBuy = top; const [, who, k, i] = log[log.length - 1]; if (S.ph === 2) { const e = $('buyT'); e.textContent = `${who === self() ? 'تم الشراء' : 'شراء جديد من ' + nameOf(who)}: ${what(k, i)}`; e.hidden = false; clearTimeout(e.t); e.t = setTimeout(() => { e.hidden = true; }, 3200); } }
+  if (S.ph === 2 && !S.by && (!$('shop').hidden || pl && !pl.watch) && performance.now() - claimT > 2000) takeShop(); // النت قطع لحظة وضاع الدور: خذه من جديد
+  if (!on) return; const w = p.d.w && typeof p.d.w === 'object' ? p.d.w : {}, nm = nameOf(p.id), q = Array.isArray(w.p) ? w.p : null;
+  let ok = false; if (q) try { // بيشوفوا الغرض وهو عم يتحرك
+    const kind = String(q[0]), i = num(q[1]) | 0, id = String(q[2]), buyK = kind ? [kind, i] : null, ids = buyK ? gains(S, kind, i) : []; ok = buyK ? ids.includes(id) : !id || itemsOf(S).includes(id);
+    if (ok) { const x = num(q[3], 8), z = num(q[4], 5), n = pl; if (!pl) { pl = { watch: nm, x, z, cx: num(q[6], 8), cz: num(q[7], 5), got: [], mv: {}, st: S, ptr: null }; $('app').classList.add('placing'); $('place').hidden = false; View.setPlace(pl); } if (pl.id !== (id || null)) { pl.x = x; pl.z = z; } const f = Math.min(1, dt * 11); pl.id = id || null; pl.buy = buyK || undefined; pl.ids = ids; pl.pend = !!buyK; pl.drag = !buyK && !!id; pl.err = num(q[5]) | 0; pl.x += (x - pl.x) * f; pl.z += (z - pl.z) * f; pl.cx += (num(q[6], 8) - pl.cx) * f; pl.cz += (num(q[7], 5) - pl.cz) * f; pl.got = (Array.isArray(q[8]) ? q[8] : []).filter(g => Array.isArray(g) && ids.includes(g[0])).map(g => [g[0], num(g[1]), num(g[2])]); pl.st = trial(); $('sum').hidden = sh.hidden = true; placeUI(); }
+  } catch { ok = false; }
+  if (!ok) { if (pl && pl.watch) { pl = null; View.setPlace(null); $('place').hidden = true; $('app').classList.remove('placing'); } const nt = TABS[num(w.t)] || 'dish', ns = Math.max(0, Math.min(2, num(w.c) | 0)); if (nt !== tab || ns !== sect || sh.hidden || !sh.classList.contains('watch')) { tab = nt; sect = ns; shopK = ''; sh.classList.add('watch'); $('shopT').textContent = 'التسوق هلأ مع ' + nm; $('sum').hidden = true; sh.hidden = false; shop(); } const b = $('shopL'), y = num(w.y) * Math.max(0, b.scrollHeight - b.clientHeight); if (Math.abs(b.scrollTop - y) > 2) b.scrollTop += (y - b.scrollTop) * Math.min(1, dt * 9) + Math.sign(y - b.scrollTop); }
+}
 $('open').onclick = $('next').onclick = () => { Sound.wake(); act('s'); };
 let sumFor = -1;
 // المهمة الحالية: عنوان، شرح قصير، هدف للسهم، وصورة
@@ -251,7 +270,7 @@ function hint() {
     return H('وين رايحين؟', 'سوق الجملة آخر الطريق عالشمال', 'gmarket', gi(1));
   }
   if (S.or && S.or[0] === 1 && !E[3]) return H('وصلت البضاعة', 'اطلع لبرا ونزّلها من السيارة', 'truck', gi(1));
-  if (S.ph === 0) return low >= 0 && !S.or ? H('ناقصك ' + GOODS[low].n, mkt(S, low).n ? 'اطلب من زر البضاعة قبل ما تفتح' : 'مقطوعة اليوم عند التاجر، بيع أصناف ثانية', '', gi(low)) : H('جاهزين؟', 'افتحوا المطعم، أو اطلعوا تمشّوا بالشارع', '', View.icons[0]); if (S.ph !== 1) return null;
+  if (S.ph === 0) return low >= 0 && !S.or ? H('ناقصك ' + GOODS[low].n, 'اطلب من زر البضاعة قبل ما تفتح', '', gi(low)) : H('جاهزين؟', 'افتحوا المطعم، أو اطلعوا تمشّوا بالشارع', '', View.icons[0]); if (S.ph !== 1) return null;
   if (ready && !E[0]) return H('استوى: ' + DISH[ready[1][0]].n, 'طلّعه قبل ما ينحرق', 'k' + ready[0], View.icons[ready[1][0]]);
   if (!E[2] && S.G.some(g => g.p === 5)) return H('في زبون بدّه يحاسب', 'روح على الكاشير وافتح الحساب', 'reg', null);
   let g = S.G.find(g => g.p === 1); if (g && !E[1]) return H('زبون جديد', 'روح خذ الطلب من الطاولة', tb(g), null);
@@ -260,7 +279,7 @@ function hint() {
   const cooking = S.K.flat().map(c => c[0]).concat(S.C.filter(Boolean).map(c => c[0]), Object.values(S.H).flat().map(c => c[0]));
   for (const q of S.G) if (q.p === 2) for (let i = 0; i < q.o.length; i++) if (!(q.sv >> i & 1)) { const k = cooking.indexOf(q.o[i]); if (k >= 0) { cooking.splice(k, 1); continue; } if (E[0] && canMake(S, q.o[i])) continue; return canMake(S, q.o[i]) ? H('مطلوب: ' + DISH[q.o[i]].n, 'خذ المكونات من صناديق الخضرة', 'sup', View.icons[q.o[i]]) : H('خلصت بضاعة ' + DISH[q.o[i]].n, 'خذها فوراً من دكان أبو محمود برا', 'trade', View.icons[q.o[i]]); }
   if (S.K.flat().length) return H('الأكل عم يستوي', 'استنى الدائرة تصير خضرا', '', null); if (S.dt && !E[3] && !Object.keys(S.W).length) { let i = 0; while (!(S.dt >> i & 1)) i++; return H('نظّف الطاولة', 'الزباين ما بيقعدوا على طاولة وسخة', 't' + i, null); }
-  if (low >= 0 && !S.or) return H('قرّبت تخلص: ' + GOODS[low].n, mkt(S, low).n ? 'اطلب من زر البضاعة' : 'مقطوعة اليوم عند التاجر', '', gi(low)); if (S.tm <= 0) return H('سكّرنا الباب', 'خلّصوا الزباين اللي جوّا', '', null);
+  if (low >= 0 && !S.or) return H('قرّبت تخلص: ' + GOODS[low].n, 'اطلب من زر البضاعة', '', gi(low)); if (S.tm <= 0) return H('سكّرنا الباب', 'خلّصوا الزباين اللي جوّا', '', null);
   if (darkness(S) > .5) return H('المكان معتم', 'الزباين بيزهقوا أسرع، ركّب إضاءة من التطوير', '', null); return H(hands(S) > 2 ? 'الشغل ماشي' : 'الزباين جايين', hands(S) > 2 ? 'الموظفين عم يشتغلوا، تفقّد الشارع والبضاعة' : S.d > 1 ? '' : 'أول طاولة بتوصل بعد شوي', '', null);
 }
 let guide = null, hintK = ''; const wiping = () => Object.values(S.W).some(w => w[0] === self()); // بيوقف مكانه لحد ما يخلص تنظيف
@@ -272,6 +291,8 @@ function hud(ps) {
   const h = hint(), hk = h ? h.t + h.s : ''; if (hk !== hintK) { hintK = hk; $('hint').hidden = !h; if (h) { T('hintT', h.t); T('hintS', h.s || ''); $('hint').className = h.w ? 'warn' : ''; $('hintI').hidden = !h.ic; if (h.ic) $('hintI').src = h.ic.url || (h.ic.url = h.ic.toDataURL()); } } guide = h && h.to ? targets(S).find(t => t.id === h.to) || null : null; if (!$('deal').hidden) dealUI(); if (!$('cash').hidden && !S.G.some(g => g.id === bill && g.p === 5)) $('cash').hidden = true; $('open').hidden = S.ph !== 0;
   const w = performance.now() - warnT < 2200 && focus && warnId === focus.id + (fa || {}).op; T('act', wiping() ? 'عم تنظّف' : w ? 'متأكد؟' : fa ? fa.t : 'قرّب'); $('act').className = !fa ? 'off' : w || fa.warn ? 'warn' : '';
   if (S.ph === 2 && sumFor !== S.d) { sumFor = S.d; T('sumT', 'خلص يوم ' + S.d); $('sumB').innerHTML = [['دخل اليوم', S.sm[0]], ['زبون انبسط', S.sm[1]], ['طاولة زعلت', S.sm[2]], ['صحن خرب', S.sm[3]], ['بيعة بالشارع', S.sm[4]], ['أجور الموظفين', S.sm[5]], ['بضاعة خربت', num(S.sm[6])]].map(([n, v]) => `<div><b>${num(v)}</b><span>${n}</span></div>`).join(''); closeAll(); $('sum').hidden = false; save(); }
+  if (S.ph === 2 && !S.by && performance.now() - claimT > 2500) { if ($('sum').hidden && !busy()) $('sum').hidden = false; }
+  if (S.ph === 2) { const k = JSON.stringify(S.bl || []); if (k !== sumK) { sumK = k; const a = S.bl || []; $('sumL').hidden = !a.length; $('sumL').textContent = a.length ? 'اشترينا اليوم: ' + a.map(b => `${what(b[2], b[3])} (${nameOf(b[1])})`).join('، ') : ''; } }
   if (S.ph !== 2) { if (sumFor === S.d || !$('sum').hidden) $('sum').hidden = true; sumFor = -1; }
   if (!$('shop').hidden) shop();
 }
@@ -286,10 +307,10 @@ function loop(ts) {
   if (host) for (let left = dt; left > 0; left -= .05) step(S, Math.min(.05, left), 1 + others.length);
   if (!busy() && !wiping()) move(dt); else me.mv = 0;
   const id = self(); if (id !== myId) { if (S.H[myId]) { S.H[id] = S.H[myId]; delete S.H[myId]; } if (S.tr.d === myId) S.tr.d = id; myId = id; }
-  carTick(); unstick(ts); if (pl) placeTick(dt);
+  watchTick(dt); carTick(); unstick(ts); if (pl && !pl.watch) placeTick(dt);
   const order = [{ id, j: joined }, ...others.map(p => ({ id: p.id, j: num(p.d.j) }))].sort((a, b) => a.j - b.j || (a.id < b.id ? -1 : 1)).map(p => p.id), l = layout(S.L);
   const ps = [{ id, x: me.x, z: me.z, r: me.r, mv: me.mv, name: me.name, look: me.look, mc: window.Hara ? Hara.mc : 0, slot: order.indexOf(id) }, ...others.map(p => ({ id: p.id, x: Math.max(-36, Math.min(l.W + 39, num(p.d.p[0], 8))), z: Math.max(0, Math.min(l.D + 12.4, num(p.d.p[1], 5))), r: num(p.d.p[2]), mv: !!p.d.p[3], name: String(p.d.n || 'لاعب').slice(0, 12), mc: num(p.d.mc), look: Math.max(0, Math.min(3, num(p.d.l) | 0)), slot: order.indexOf(p.id) }))];
-  pick(); hud(ps); scaleTick(dt); View.frame(S, ps, id, dt, t, focus, guide); if (ts - ambAt > 400) { ambAt = ts; const [wx, wz] = posOf(S, 'f0'), fx = me.x - wx, fz = me.z - wz; Sound.set({ night: nightOf(S), guests: S.G.filter(g => g.p > 0 && g.p < 6).reduce((a, g) => a + g.n, 0) * (me.z > l.D ? .4 : 1), cook: S.K.flat().length * (me.z > l.D ? .3 : 1), water: S.dc[5] ? Math.max(0, 1 - Math.hypot(fx, fz) / 11) : 0, smoke: S.G.some(g => g.p === 3 && g.o.includes(8)) || (S.dc[6] > 1 && me.z > l.D) ? 1 : 0, sheep: S.st[8] && Math.abs(me.x - l.W - 9.8) < 11 ? 1 : 0, near: me.z > l.D ? 1 : 0 }); } send(); if (ts - saveAt > 5000) { saveAt = ts; save(); }
+  pick(); hud(ps); scaleTick(dt); View.frame(S, ps, id, dt, t, focus, guide); if (ts - ambAt > 400) { ambAt = ts; const [wx, wz] = posOf(S, 'f0'), fx = me.x - wx, fz = me.z - wz; Sound.set({ night: nightOf(S), guests: S.G.filter(g => g.p > 0 && g.p < 6).reduce((a, g) => a + g.n, 0) * (me.z > l.D ? .4 : 1), cook: S.K.flat().length * (me.z > l.D ? .3 : 1), water: Math.max(View.rain * (me.z > l.D ? .9 : .5), S.dc[5] ? Math.max(0, 1 - Math.hypot(fx, fz) / 11) : 0), smoke: S.G.some(g => g.p === 3 && g.o.includes(8)) || (S.dc[6] > 1 && me.z > l.D) ? 1 : 0, sheep: S.st[8] && Math.abs(me.x - l.W - 9.8) < 11 ? 1 : 0, near: me.z > l.D ? 1 : 0 }); } send(); if (ts - saveAt > 5000) { saveAt = ts; save(); }
 }
 const mine = store.get('hara-me') || {}; $('name').value = String(mine.name || '').slice(0, 12); me.look = num(mine.look) & 3;
 const looks = () => document.querySelectorAll('[data-look]').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.look === me.look); b.onclick = () => { me.look = +b.dataset.look; looks(); }; }); looks();

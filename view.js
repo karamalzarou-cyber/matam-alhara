@@ -8,7 +8,7 @@ const View = (() => {
   // أنواع السطوح: m مطفي، g لامع (سيراميك/زيت)، s معدن
   const KIND = { m: [.82, 0, .7], g: [.24, 0, 1], s: [.32, .95, 1.25] };
   const std = (k, o) => reg(new T3.MeshStandardMaterial({ roughness: KIND[k][0], metalness: KIND[k][1], ...o }), KIND[k][2]);
-  const VC = {}; for (const k in KIND) VC[k] = k === 'm' ? reg(new T3.MeshLambertMaterial({ vertexColors: true }), .7) : std(k, { vertexColors: true });
+  const VC = {}; for (const k in KIND) VC[k] = FX.detail(k === 'm' ? reg(new T3.MeshLambertMaterial({ vertexColors: true }), .7) : std(k, { vertexColors: true }), k); VC.c = FX.cloth(new T3.MeshLambertMaterial({ vertexColors: true, side: T3.DoubleSide }));
   const mat = (c, k = 'm') => C[c + k] || (C[c + k] = Object.assign(new T3.MeshBasicMaterial({ color: c }), { kind: k })); // بينتحول لـ VC وقت الدمج
   const glows = {}; const glow = (c, day = .5, night = day) => glows[c + day + night] || (glows[c + day + night] = Object.assign(new T3.MeshStandardMaterial({ color: c, emissive: c, roughness: .5 }), { gd: day, gn: night }));
   const M = {};
@@ -72,8 +72,8 @@ const View = (() => {
   async function load(progress) {
     let done = 0; const jobs = [], tl = new T3.TextureLoader(), gl = new GLTFLoader(), P = f => jobs.push(retry(f).then(() => progress(++done / jobs.length)));
     // rep: كم مرة بتتكرر بالمتر
-    const T = (n, rep, rough, nsc = 1, soft) => async () => { const f = s => tl.loadAsync('assets/' + n + s + '.webp').then(t => { t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = lite ? 3 : 8; if (!s) t.encoding = T3.sRGBEncoding; return t; }); const flat = lite && !/stone|street/.test(n), [map, normalMap] = await Promise.all([f(''), flat ? null : f('_n')]); const o = { map }; if (normalMap) { o.normalMap = normalMap; o.normalScale = new T3.Vector2(nsc, nsc); } M[n] = reg(soft ? new T3.MeshLambertMaterial(o) : new T3.MeshStandardMaterial({ ...o, roughness: rough }), .7); };
-    const av = i => () => gl.loadAsync('assets/' + AV[i] + '.json').then(g => { const s = g.scene; s.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = !lite; o.receiveShadow = !lite; o.frustumCulled = false; o.material = reg(new T3.MeshLambertMaterial({ map: m.map, alphaTest: m.alphaTest, side: m.side }), .55); o.material.name = m.name; } }); if (i === 1) hat(s); tpl[i] = s; });
+    const T = (n, rep, rough, nsc = 1, soft) => async () => { const f = s => tl.loadAsync('assets/' + n + s + '.webp').then(t => { t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = lite ? 3 : 8; if (!s) t.encoding = T3.sRGBEncoding; return t; }); const [map, normalMap] = await Promise.all([f(''), f('_n')]); const o = { map }; if (normalMap) { o.normalMap = normalMap; o.normalScale = new T3.Vector2(nsc, nsc); } M[n] = reg(soft ? new T3.MeshLambertMaterial(o) : new T3.MeshStandardMaterial({ ...o, roughness: rough }), .7); if (/tile|kfloor/.test(n)) FX.ground(M[n], 0, n === 'kfloor' ? '.55' : '.5'); if (n === 'street') FX.ground(M[n], 1); };
+    const av = i => () => gl.loadAsync('assets/' + AV[i] + '.json').then(g => { const s = g.scene; s.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = !lite; o.receiveShadow = !lite; o.frustumCulled = false; o.material = reg(new T3.MeshLambertMaterial({ map: m.map, alphaTest: m.alphaTest, side: m.side }), .55); FX.rim(o.material); o.material.name = m.name; } }); if (i === 1) hat(s); tpl[i] = s; });
     P(T('stone', .42, .92, 1.2, 1)); P(T('street', .3, .9, 1.3, 1)); P(T('wood', .8, .5, .8)); P(T('rug', 1, .98, 1, 1)); P(T('kfloor', .5, .45, .7)); P(T('metal', .8, .34, .3)); P(T('tile0', .5, .6, .7));
     P(async () => { const j = await fetch('assets/anims.json').then(r => r.json()); for (const k in j) { const r = {}; for (const b in j[k].r) r[b.replace(/\s/g, '_')] = new Float32Array(j[k].r[b]); j[k].r = r; } clips = j; });
     [0, 1, 2, 3, 4, 5, 10].forEach(i => P(av(i))); P(() => gl.loadAsync('assets/plant.json').then(g => plantG = g.scene)); P(() => gl.loadAsync('assets/teacup.json').then(g => cupG = g.scene)); P(() => Promise.race([document.fonts ? document.fonts.load('40px Lalezar', 'مطعم') : 0, wait(2500)]).catch(() => { }));
@@ -237,12 +237,12 @@ const View = (() => {
   }
   function majlis(lv) { const o = grp(), add = (...q) => o.add(...q), D = -1.3; {
       const z = D + 1.3, r = rugP(4, 1.9); r.position.set(3.3, -.005, z); add(r); for (let i = 0; i < 4; i++) { const c = ['#8e1f2a', '#1f5f6b'][i % 2]; add(box(.95, .22, .6, c, 1.85 + i * .97, .13, D + .72), scl(orb(.2, .04, 1, [c, '#d2a24a'], 1.85 + i * .97, .42, D + .5, i), 1.7, 1, .5)); } const b = BR(); add(cyl(.5, .5, .03, b, 3.3, .3, z + .35, 36), tor(.5, .016, b, 3.3, .315, z + .35), cyl(.22, .3, .28, DWg(), 3.3, .14, z + .35, 8)); for (let i = 0; i < 4; i++) add(lathe('cp', [[0, 0], [.022, 0], [.036, .05], [.032, .05], [0, .01]], mat('#f4f0e8', 'g'), 3.05 + i * .15, .318, z + .62, 12));
-      if (lv > 1) { add(dallah(3.2, .318, z + .25, 1.1), dallah(3.5, .318, z + .3, .8), at(scl(hookah(1), 1.35), 4.75, 0, z + .4)); [1.35, 5.25].forEach(x => [D + .35, D + 2.3].forEach(w => add(cyl(.035, .035, 2.5, DWg(), x, 1.25, w, 8)))); for (let i = 0; i < 10; i++) { const u = (i + .5) / 10; add(rot(box(.4, .02, 2.1, i % 2 ? '#8e1f2a' : '#e9d6ae', 1.35 + 3.9 * u, 2.48 - Math.sin(u * Math.PI) * .22, D + 1.32), 0, 0, 0)); } for (let i = 0; i < 26; i++) add(box(.05, .16, .02, i % 2 ? '#d2a24a' : '#8e1f2a', 1.4 + i * .154, 2.4 - Math.sin((i + .5) / 26 * Math.PI) * .2, D + 2.36)); }
+      if (lv > 1) { add(dallah(3.2, .318, z + .25, 1.1), dallah(3.5, .318, z + .3, .8), at(scl(hookah(1), 1.35), 4.75, 0, z + .4)); [1.35, 5.25].forEach(x => [D + .35, D + 2.3].forEach(w => add(cyl(.035, .035, 2.5, DWg(), x, 1.25, w, 8)))); for (let i = 0; i < 10; i++) { const u = (i + .5) / 10; add(rot(box(.4, .02, 2.1, mat(i % 2 ? '#8e1f2a' : '#e9d6ae', 'c'), 1.35 + 3.9 * u, 2.48 - Math.sin(u * Math.PI) * .22, D + 1.32), 0, 0, 0)); } for (let i = 0; i < 26; i++) add(box(.05, .16, .02, mat(i % 2 ? '#d2a24a' : '#8e1f2a', 'c'), 1.4 + i * .154, 2.4 - Math.sin((i + .5) / 26 * Math.PI) * .2, D + 2.36)); }
     } for (const c of o.children) c.position.x -= 3.3; return grp(o); }
   // مجسم أي غرض بينحط، ومركزه صفر
   function itemMesh(s, id) {
     const n = +id.slice(1), k = id[0]; if (k === 't') return table(s.dc[3] > 1); if (k === 'p') { const g = plant(n > 1); g.rotation.y = n * 2; return grp(g); } if (k === 'm') return majlis(s.dc[6]); if (k === 'r') { const r = rugP(2.8, 1.3); r.position.y = .004; return grp(r); }
-    if (k === 'f') { water = dyn(grp()); const g = grp(lathe('fn', [[1.0, .4], [1.02, .44], [1.2, .44], [1.22, .4], [1.12, .34], [1.12, .1], [1.24, .05], [1.24, 0]], M.stone, 0, 0, 0, 8), cyl(1.02, 1.02, .03, mat('#2c6d78', 'g'), 0, .34, 0, 32), lathe('fn2', [[0, 0], [.2, 0], [.2, .4], [.12, .46], [.09, .62], [.1, .78], [.18, .84], [.45, .93], [.47, .97], [.42, .97], [.1, .89], [.06, 1.1], [.09, 1.14], [0, 1.18]], '#cdb990', 0, 0, 0, 28), cyl(.4, .4, .012, mat('#2c6d78', 'g'), 0, .945, 0, 28), water); for (let i = 0; i < 40; i++) water.add(sph(.016, dropM)); return g; }
+    if (k === 'f') { water = dyn(grp()); const g = grp(lathe('fn', [[1.0, .4], [1.02, .44], [1.2, .44], [1.22, .4], [1.12, .34], [1.12, .1], [1.24, .05], [1.24, 0]], M.stone, 0, 0, 0, 8), cyl(1.02, 1.02, .03, M.water || (M.water = FX.water()), 0, .34, 0, 32), lathe('fn2', [[0, 0], [.2, 0], [.2, .4], [.12, .46], [.09, .62], [.1, .78], [.18, .84], [.45, .93], [.47, .97], [.42, .97], [.1, .89], [.06, 1.1], [.09, 1.14], [0, 1.18]], '#cdb990', 0, 0, 0, 28), cyl(.4, .4, .012, M.water, 0, .945, 0, 28), water); for (let i = 0; i < 40; i++) water.add(sph(.016, dropM)); return g; }
     const c = fires.length, g = station(n, s.S[n]); g.rotation.y = n === 6 ? Math.PI : sideK(n) ? Math.PI / 2 : 0; for (let i = c; i < fires.length; i++) { const f = fires[i]; fires[i] = sideK(n) ? [f[2], f[1], 0, f[3], n] : [0, f[1], f[2], f[3], n]; } return grp(g);
   }
   // نفس المجسم بس برا المطعم (صورة أو معاينة)، بدون ما يلمس النار والمي تبعون المكان
@@ -262,6 +262,7 @@ const View = (() => {
     if (dc[4] > 1) { for (let x = 9.8; x < W - .4; x += 3.1) { const X = x + .15, y = 1.8; add(box(.76, .96, .04, DWg(), X, y, .02), box(.68, .88, .05, BR(), X, y, .025), box(.6, .8, .06, '#1d4f5a', X, y, .03)); for (let i = 0; i < 12; i++) { const a = i * .5236; add(rot(box(.05, .16, .012, mat('#cfa345', 's'), X + Math.cos(a) * .17, y + Math.sin(a) * .17, .066), 0, 0, a - 1.5708)); } add(rot(tor(.09, .012, mat('#cfa345', 's'), X, y, .066), 0, 0, 0)); } for (let x = .6; x < W; x += .5) add(box(.42, .1, .05, DWg(), x, 2.52, .02), box(.12, .06, .07, BR(), x, 2.52, .025)); }
     if (s.wl[0] || s.wl[1]) { const m = wallMat(...s.wl), a = mesh(uvs(new T3.PlaneGeometry(W, 2.45), W / 3.1, 1), m, W / 2, 1.385, .008), b = mesh(uvs(new T3.PlaneGeometry(D, 2.45), D / 3.1, 1), m, .008, 1.385, D / 2); b.rotation.y = Math.PI / 2; a.castShadow = b.castShadow = false; add(a, b); }
     if (s.u[3]) { const X = l.reg.x, Z = l.reg.z; add(rot(box(.03, .3, .4, mat('#26292b', 'g'), X + .2, 1.32, Z), 0, 0, -.2), rot(box(.012, .25, .35, glow('#8fe0b0', .7, 1.4), X + .222, 1.322, Z), 0, 0, -.2)); if (s.u[3] > 1) add(rot(box(.12, .05, .2, mat('#1d5560', 'g'), X + .2, 1.03, Z + .5), 0, .3, .15), rot(box(.07, .012, .07, glow('#bfeaf5', .7, 1.2), X + .2, 1.062, Z + .46), 0, .3, .15)); }
+    [6.1, 9.6].forEach(x => add(cyl(.022, .03, 2.4, DWg(), x, 1.85, D + .15, 10), sph(.05, BR(), x, 3.08, D + .15)));
     pots(add);
     { // حيط واطي بين المطبخ والصالة، وعواميد البواب
       const seg = (a, b) => add(box(.24, 1.02, b - a, M.stone, 5.72, .51, (a + b) / 2), box(.34, .06, b - a + .06, M.wood, 5.72, 1.05, (a + b) / 2), box(.02, .3, b - a, mat('#1f5a66', 'g'), 5.85, .16, (a + b) / 2)); seg(5.4, D - 3.6); seg(D - .55, D);
@@ -312,18 +313,18 @@ const View = (() => {
   // ---- ضو النهار والليل ----
   let shX = 1e9, shZ = 0, shT = 0;
   let fixed = [], poolM, aoM, shadeM; const shU = { value: new T3.Vector2(.5, .2) }, shO = { value: .5 }; const poolG = new T3.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const pts = [], DAY = { h: '#cfe0f2', g: '#8a6a4a', s: '#fff0d2', b: '#8a7a66' }, DUSK = { h: '#c9a5a0', g: '#6a4630', s: '#ff9a4e', b: '#6b4436' }, NIGHT = { h: '#4a639c', g: '#1c1a22', s: '#7f9be0', b: '#0c0f1a' }, k1 = new T3.Color(), k2 = new T3.Color(); let lit = -1;
+  const pts = [], DAY = { h: '#cfe0f2', g: '#8a6a4a', s: '#ffe2b0', b: '#a08a6c' }, DUSK = { h: '#c9a5a0', g: '#6a4630', s: '#ff9a4e', b: '#6b4436' }, NIGHT = { h: '#4a639c', g: '#1c1a22', s: '#7f9be0', b: '#0c0f1a' }, k1 = new T3.Color(), k2 = new T3.Color(); let lit = -1;
   function daylight(s, t, dt) {
     const n = nightOf(s); if (lit < 0) lit = n; lit += (n - lit) * Math.min(1, dt * 1.6); const a = lit < .5 ? DAY : DUSK, b = lit < .5 ? DUSK : NIGHT, f = lit < .5 ? lit * 2 : lit * 2 - 1, mix = k => k1.set(a[k]).lerp(k2.set(b[k]), f), L = layout(s.L);
     hemi.color.copy(mix('h')); hemi.groundColor.copy(mix('g')); sun.color.copy(mix('s')); scene.background.copy(mix('b')); scene.fog.color.copy(scene.background);
-    hemi.intensity = lit < .5 ? .9 - lit * .4 : .7 - f * .4; sun.intensity = lit < .5 ? 1.95 - lit * .5 : 1.7 - f * 1.4; const an = lit < .5 ? .5 + lit * .9 : lit > .8 ? .4 : .95 - (lit - .5) * 1.8; 
+    const wet = FX.st.rain; hemi.intensity = (lit < .5 ? .52 - lit * .12 : .5 - f * .2) * (1 + wet * .3) + FX.st.flash * 1.2; sun.intensity = (lit < .5 ? 3.2 - lit * .6 : 2.6 - f * 2.05) * (1 - wet * .62); FX.U.fxL.value = lit; FX.U.fxS.value.set('#9fb6cc').lerp(k2.set('#e39a62'), Math.max(0, 1 - Math.abs(lit - .5) * 2.4)).lerp(k2.set('#0d1526'), Math.max(0, lit * 2 - 1)).multiplyScalar(1 - wet * .35); const an = lit < .5 ? .5 + lit * .9 : lit > .8 ? .4 : .95 - (lit - .5) * 1.8; 
     // الظل بيلحق الكاميرا بخطوات، وعلى الجوال بيترسم بس لما يتغير إشي
     const moved = Math.abs(look.x - shX) > (lite ? 5 : 1) || Math.abs(look.z - shZ) > (lite ? 4 : 1); if (moved) { shX = look.x; shZ = look.z; }
     if (!lite || moved || need || t - shT > 4) { const dv = v3.set(7 + an * 8, 18 - an * 9, 4), ln = dv.length(), d = dv.clone().normalize(), rt = new T3.Vector3(0, 1, 0).cross(d).normalize(), up = d.clone().cross(rt), px = (lite ? 36 : 28) / sun.shadow.mapSize.x, c = new T3.Vector3(shX, 0, shZ), sn = v => Math.round(c.dot(v) / px) * px; sun.target.position.copy(rt.clone().multiplyScalar(sn(rt)).addScaledVector(up, sn(up)).addScaledVector(d, c.dot(d))); sun.position.copy(sun.target.position).addScaledVector(d, ln); R.shadowMap.needsUpdate = lite || (fno & 1) === 0; if (lite) { shT = t; need = false; } }
-    const env = .6 - lit * .48; for (const m of regs) m.envMapIntensity = m.userData.e * env; for (const k in glows) { const m = glows[k]; m.emissiveIntensity = m.gd + (m.gn - m.gd) * lit; }
+    const env = .6 - lit * .48; for (const m of regs) m.envMapIntensity = m.userData.e * env; for (const k in glows) { const m = glows[k]; m.emissiveIntensity = (m.gd + (m.gn - m.gd) * lit) * (1 + lit * .5); }
     // كل ضو إله مكان ثابت، ما بيلحق اللاعب
     pts.forEach((p, i) => { const q = fixed[i]; p.intensity = q ? q[3] * (.12 + .88 * lit) * 1.5 : 0; if (q) { p.position.set(q[0], q[1], q[2]); p.distance = Math.max(lite ? 14 : 11, L.W * .55); } }); if (poolM) poolM.opacity = .95 * lit;
-    { const k = 1 / Math.max(9.5, 18 - an * 9); shU.value.set((7 + an * 8) * k, 4 * k); shO.value = .58 - lit * .16; }
+    { const k = 1 / Math.max(9.5, 18 - an * 9); shU.value.set((7 + an * 8) * k, 4 * k); shO.value = (.7 - lit * .24) * (1 - wet * .5); }
   }
 
   // ---- الشارع والمحلات ----
@@ -381,7 +382,7 @@ const View = (() => {
   function buildStreet(s, l) {
     const W = l.W, D = l.D, q = street(l), parts = [], part = f => { const g = dyn(grp()); f((...a) => g.add(...a)); bake(g); parts.push(g); }, H = 2.7;
     const front = (add, x0, x1, name, open) => { const w = x1 - x0, x = (x0 + x1) / 2; add(box(w, H, .3, M.stone, x, H / 2, D - 3.5), at(box(3.8, H, .3, M.stone, 0, 0, 0), x0 + .1, H / 2, D - 1.7, Math.PI / 2), at(box(3.8, H, .3, M.stone, 0, 0, 0), x1 - .1, H / 2, D - 1.7, Math.PI / 2)); const f = mesh(uvs(new T3.PlaneGeometry(w, 3.6), w, 3.6), M.kfloor, x, .005, D - 1.6); f.rotation.x = -Math.PI / 2; f.castShadow = false; add(f, at(sign(name, Math.min(3.2, w * .7), .62), x, H + .42, D - 3.3), box(.08, .5, .08, DWg(), x - 1, H + .1, D - 3.4), box(.08, .5, .08, DWg(), x + 1, H + .1, D - 3.4)); };
-    const awn = (add, x0, x1, a, b) => { const n = Math.round((x1 - x0) / .4), w = (x1 - x0) / n; for (let i = 0; i < n; i++) add(rot(box(w, .02, 1.0, i % 2 ? a : b, x0 + (i + .5) * w, 2.25, D - 3), .42, 0, 0), box(w, .16, .02, i % 2 ? a : b, x0 + (i + .5) * w, 1.96, D - 2.53)); };
+    const awn = (add, x0, x1, a, b) => { const n = Math.round((x1 - x0) / .4), w = (x1 - x0) / n; for (let i = 0; i < n; i++) add(rot(box(w, .02, 1.0, mat(i % 2 ? a : b, 'c'), x0 + (i + .5) * w, 2.25, D - 3), .42, 0, 0), box(w, .16, .02, mat(i % 2 ? a : b, 'c'), x0 + (i + .5) * w, 1.96, D - 2.53)); };
     // الملحمة
     part(add => {
       front(add, -8.2, -.4, s.sh[0] ? 'ملحمة الحارة' : 'محل للبيع'); if (!s.sh[0]) { for (let i = 0; i < 26; i++) add(box(7.4, .085, .05, mat(i % 2 ? '#8b9094' : '#777c80', 's'), -4.3, .05 + i * .092, D + .12)); add(at(sign('للبيع', 1.3, .5, '#8c2415'), -4.3, 1.45, D + .18)); return; }
@@ -407,7 +408,7 @@ const View = (() => {
     });
     // الطريق
     part(add => {
-      const w = q.x1 - q.x0 + 20, x = (q.x0 + q.x1) / 2, f = mesh(new T3.PlaneGeometry(w, 5.2), mat('#47464a'), x, -.012, D + 10); f.rotation.x = -Math.PI / 2; f.castShadow = false; add(f, box(w, .12, .3, M.stone, x, .02, D + 12.7)); for (let i = q.x0 - 6; i < q.x1 + 6; i += 2.6) { const o = box(1.2, .008, .1, '#e8dfca', i, -.006, D + 10); o.castShadow = false; add(o); }
+      const w = q.x1 - q.x0 + 20, x = (q.x0 + q.x1) / 2, f = mesh(new T3.PlaneGeometry(w, 5.2), M.road || (M.road = FX.ground(new T3.MeshLambertMaterial({ color: '#4a484a', map: M.street.map }), 1)), x, -.012, D + 10); f.rotation.x = -Math.PI / 2; f.castShadow = false; add(f, box(w, .12, .3, M.stone, x, .02, D + 12.7)); for (let i = q.x0 - 6; i < q.x1 + 6; i += 2.6) { const o = box(1.2, .008, .1, '#e8dfca', i, -.006, D + 10); o.castShadow = false; add(o); }
       const spot = (a, c) => { [[-2.3, 0, .1, 2.6], [2.3, 0, .1, 2.6], [0, -1.3, 4.7, .1], [0, 1.3, 4.7, .1]].forEach(([u, n, b, d]) => { const o = box(b, .01, d, c, a + u, 0, D + 9.2 + n); o.castShadow = false; add(o); }); }; spot(q.market.x, '#ffd257'); spot(7.9, '#7fd0c4'); if (s.sh[2]) { spot(q.roast.x, '#ff8a4a'); HOMES.forEach((_, i) => spot(homeX(l, i), '#f1ead8')); }
     });
     // سوق الجملة وبيوت الشمال
@@ -460,17 +461,13 @@ const View = (() => {
   }
 
   // ---- جزيئات ----
-  const parts = []; let puffTex;
-  function puff(x, y, z, c, size, up, life) {
-    let p = parts.find(p => p.l <= 0); if (!p) { if (parts.length > 70) return; p = { o: new T3.Sprite(new T3.SpriteMaterial({ map: puffTex, transparent: true, depthWrite: false })), l: 0 }; scene.add(p.o); parts.push(p); }
-    p.o.material.color.set(c); p.o.position.set(x, y, z); p.o.visible = true; p.l = p.f = life; p.s = size; p.u = up;
-  }
+  let puffTex; const puff = FX.puff;
 
   // ---- تهيئة ----
   let glc;
   function init(gl, overlay) {
     glc = gl; ov = overlay; cx = ov.getContext('2d');
-    gl.addEventListener('webglcontextlost', e => { e.preventDefault(); View.onlost && View.onlost(); }); R = new T3.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' }); R.outputEncoding = T3.sRGBEncoding; R.toneMapping = T3.ACESFilmicToneMapping; R.toneMappingExposure = .96; R.shadowMap.enabled = true; R.shadowMap.type = lite ? T3.PCFShadowMap : T3.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
+    gl.addEventListener('webglcontextlost', e => { e.preventDefault(); View.onlost && View.onlost(); }); R = new T3.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' }); FX.init(R); R.outputEncoding = T3.sRGBEncoding; R.toneMapping = T3.ACESFilmicToneMapping; R.toneMappingExposure = .96; R.shadowMap.enabled = true; R.shadowMap.type = lite ? T3.PCFShadowMap : T3.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
     const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return new T3.CanvasTexture(c); };
     puffTex = cv(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     blobM = new T3.MeshBasicMaterial({ map: puffTex, color: '#000000', transparent: true, opacity: .75, depthWrite: false });
@@ -493,7 +490,7 @@ const View = (() => {
     scene = new T3.Scene(); scene.environment = init.env; scene.background = new T3.Color(DAY.b); scene.fog = new T3.Fog(DAY.b, 26, 48);
     hemi = new T3.HemisphereLight('#fff', '#888', .6); sun = new T3.DirectionalLight('#fff', 2.4); scene.add(hemi, sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(lite ? 1536 : 2048, lite ? 1536 : 2048); { const c = sun.shadow.camera, e = lite ? 18 : 14; c.left = -e; c.right = e; c.top = e; c.bottom = -e; } sun.shadow.camera.far = 50; sun.shadow.bias = -.0005; sun.shadow.normalBias = .025; sun.shadow.radius = 3;
     for (let i = 0; i < (lite ? 3 : 5); i++) { const p = new T3.PointLight('#ffb468', 0, lite ? 14 : 11, 1.5); pts.push(p); scene.add(p); }
-    cam = new T3.PerspectiveCamera(32, 1, 1, 90); resize(); Screen.on(resize); ready = true;
+    scene.add(FX.smoke()); cam = new T3.PerspectiveCamera(32, 1, 1, 90); resize(); Screen.on(resize); ready = true;
   }
   // ---- ترتيب المكان: مربعات خضرا وحمرا، والغرض اللي عم ينتقل ----
   let pl = null, cells, cellK = '', foot, ghost, ghostK = ''; const GREEN = new T3.Color('#35c24a'), RED = new T3.Color('#e0301e');
@@ -538,8 +535,31 @@ const View = (() => {
     const cc = R.getClearColor(new T3.Color()).clone(), ca = R.getClearAlpha(); R.setClearColor(0, 0); R.setPixelRatio(1); R.setSize(192, 192, false); R.render(is, ic); const cv = document.createElement('canvas'); cv.width = cv.height = 192; cv.getContext('2d').drawImage(glc, 0, 0); is.remove(g); R.setClearColor(cc, ca); resize(); R.shadowMap.needsUpdate = auto; return pics[k] = cv.toDataURL();
   }
   let camK = 1, fno = 0, ready = false, zoomK = 1;
-  let vw, vh, dpr, slow = 0, qmax = lite ? 1.5 : 2;
-  function resize() { vw = Screen.w; vh = Screen.h; dpr = Math.min(qmax, devicePixelRatio || 1); R.setPixelRatio(dpr); R.setSize(vw, vh, false); ov.width = vw * dpr; ov.height = vh * dpr; cam.aspect = vw / vh; cam.updateProjectionMatrix(); }
+  let vw, vh, dpr, odpr, slow = 0;
+  // الوضوح ما بينزل عن حد معيّن أبداً. إذا الجوال تعب، بنخفف المؤثرات أول، وإذا ما فرق التخفيف بيرجع كل إشي
+  const TOP = 2, LOW = 1.6; let qmax = TOP, was = 0, undo = null, hold = 0, odd = 0;
+  const fresh = () => { slow = .016; was = 0; undo = null; hold = 0; odd = 0; frame.q = 0; qmax = TOP; if (sun && !gfx) { FX.st.tier = 3; sun.castShadow = true; } if (cam) resize(); };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { fresh(); [250, 1000, 2500].forEach(ms => setTimeout(() => { if (cam && (vw !== Screen.w || vh !== Screen.h)) resize(); }, ms)); } }); addEventListener('pageshow', () => fresh());
+  function adapt(dt, t) {
+    if (dt > .12 && odd < 12) { odd++; return; } if (dt <= .12) odd = 0; slow = slow * .96 + dt * .04; if (t - (frame.q || (frame.q = t + 5)) < 2.5) return; frame.q = t; const lim = lite ? .026 : .03;
+    if (undo && slow < .045 && slow > was * .9) { undo(); undo = null; hold = t + 60; slow = .016; frame.q = t + 1; return; } undo = null; if (slow < lim || t < hold) return; was = slow; const go = (f, u) => { f(); undo = u; slow = .016; frame.q = t + 1.5; };
+    if (!gfx && FX.st.tier > 1) go(() => FX.st.tier--, () => FX.st.tier++); else if (qmax > LOW) go(() => { qmax = LOW; resize(); }, () => { qmax = TOP; resize(); }); else if (sun.castShadow && !gfx) go(() => { sun.castShadow = false; }, () => { sun.castShadow = true; });
+  }
+  // شكل اللعبة: 0 تلقائي، 1 خفيف، 3 سينمائي
+  let gfx = 0; const setGfx = v => { gfx = v; FX.st.tier = v || 3; fresh(); try { localStorage.setItem('hara-gfx', v); } catch { } };
+  try { gfx = +localStorage.getItem('hara-gfx') || 0; FX.st.tier = gfx || 3; } catch { }
+  const hidden = () => { const l = []; for (const o of [cells, foot, ghost]) o && l.push(o); return l; };
+  let flagged = 0; const rainy = s => s.d % 4 === 0 && s.ph === 1 && s.tm < DAY_LEN * .72 && s.tm > DAY_LEN * .12 ? 1 : 0;
+  function cine(s, t, dt) {
+    const l = layout(s.L), q = street(l), N = (x, z) => Math.abs(x - look.x) < 12 && Math.abs(z - look.z) < 10; FX.U.fxT.value = t % 3600;
+    const fl = fires.filter(f => f[4] !== 4).map(f => [f[0] + .1, f[1] - .12, f[2], f[3] * 2, f[3] * 1.7]); for (const f of fires) if (f[4] === 4) { const c = (s.K[4] || []).length; [[-.12, -.34], [.16, -.05], [-.1, .3], [.24, .32]].forEach(([a, b], i) => fl.push([f[0] + a, f[1] + .01, f[2] + b, .5, (c ? .52 : .3) + (i % 2) * .08])); } if (s.sh[2] && s.ro) for (let i = 0; i < 4; i++) fl.push([q.roast.x - .85 + i * .56, .36, l.D - .38, .62, .7]); FX.flameTick(scene, fl.filter(f => N(f[0], f[2])), YAW);
+    for (const f of fires) { if (Math.random() < dt * 7) puff(f[0] + (Math.random() - .5) * f[3] * 2, f[1] + .2, f[2] + (Math.random() - .5) * f[3], Math.random() < .6 ? '#ff7a1c' : '#ffb040', .035 + Math.random() * .03, 1.1 + Math.random(), .9); if (Math.random() < dt * 3) puff(f[0] + (f[4] === 4 ? 0 : -.2), f[1] + (f[4] === 4 ? .35 : 1.2), f[2], '#a9a199', .6, .75, 2.6); }
+    (s.K || []).forEach((c, k) => { if (c.length && k !== 4 && k !== 1 && Math.random() < dt * 2.4) { const p = posOf(s, 'k' + k); puff(p[0], 1.2, p[1], '#efece6', .45, .6, 2); } });
+    FX.smokeTick(dt, vh * dpr, lit); FX.rayTick(scene, l, lit, v3.copy(sun.position).sub(sun.target.position).normalize().clone());
+    if (!flagged) { flagged = 1; const tx = cvTex(256, 160, (g, w, h) => { g.fillStyle = '#8e1f2a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b354'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#e8c06a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '74px Lalezar, Tahoma, sans-serif'; g.fillText('الحارة', w / 2, h / 2 + 6); }); for (let i = 0; i < 2; i++) FX.flag(scene, 0, 2.6, i, tx); }
+    FX.flagTick(dt, [[6.14, 2.62, l.D + .15], [9.64, 2.62, l.D + .15]], Object.values(ppl).map(p => p.o.position)); FX.rainTick(scene, look, rainy(s), l, dt, () => setTimeout(() => Sound.play('thunder'), 500));
+  }
+  function resize() { vw = Screen.w; vh = Screen.h; dpr = Math.min(qmax, devicePixelRatio || 1); R.setPixelRatio(dpr); R.setSize(vw, vh, false); odpr = Math.min(3, devicePixelRatio || 1); ov.width = vw * odpr; ov.height = vh * odpr; cam.aspect = vw / vh; cam.updateProjectionMatrix(); }
 
   // ---- كيانات متحركة ----
   const ppl = {}, gst = {}, slotM = {}, cm = [], v3 = new T3.Vector3(), look = new T3.Vector3(9, 0, 4), floats = []; let lastE = -1;
@@ -589,7 +609,7 @@ const View = (() => {
     const nk = JSON.stringify([s.L, s.T, s.D, s.S, s.dc, s.sh, s.wl, s.fl, s.u[3], !!pl, pl ? 0 : s.ps]); arr = !!pl; if (nk !== key) { key = nk; build(s); }
     placing(s);
     // تكيّف مع سرعة الجهاز
-    slow = slow * .96 + dt * .04; if (t - (frame.q || (frame.q = t + 2)) > 2.5) { frame.q = t; if (slow > (lite ? .024 : .03)) { if (qmax > .8) { qmax = Math.max(.75, qmax - .25); resize(); } else if (sun.castShadow && slow > .034) sun.castShadow = false; } }
+    adapt(dt, t);
     // لاعبين
     const seen = {};
     for (const p of players) {
@@ -610,15 +630,14 @@ const View = (() => {
     for (let i = 0; i < 4; i++) { const h = slotM['c' + i] || (slotM['c' + i] = { p: scene }); setFood(h, s.C[i] || null); if (h.o) h.o.position.set(5.7, .935, 2.75 + i * .75); }
     if (spitMeat) spitMeat.rotation.y = t * .9;
     if (water) water.children.forEach((o, i) => { const f = (t * .7 + i / 40) % 1, a = i * 2.4; o.position.set(Math.cos(a) * f * .75, 1.18 + Math.sin(f * 3.3) * .4 - f * .85, Math.sin(a) * f * .75); });
-    for (const p of parts) if (p.l > 0) { p.l -= dt; const f = 1 - p.l / p.f; p.o.position.y += dt * p.u; p.o.scale.setScalar(p.s * (.5 + f)); p.o.material.opacity = Math.max(0, .6 * (1 - f)); if (p.l <= 0) p.o.visible = false; }
-    for (const f of fires) if (Math.random() < dt * 9) puff(f[0] + (Math.random() - .5) * f[3], f[1], f[2] + (Math.random() - .5) * f[3], Math.random() < .6 ? '#ff7a1c' : '#ffc04a', f[3] * .5, .5, .45);
+    cine(s, t, dt);
     if (s.dc[6] > 1 && Math.random() < dt) puff(posOf(s, 'm0')[0] + 1.45, 1, posOf(s, 'm0')[1] + .4, '#e9eef0', .4, .3, 2);
     daylight(s, t, dt); fno++;
     // كاميرا
     const l = layout(s.L), tall = vh > vw, m = players.find(p => p.id === me) || { x: l.W / 2, z: l.D / 2 };
     const drv = s.u[2] && s.tr.d === me; camK += ((pl ? 1.25 : drv ? 1.3 : 1) - camK) * Math.min(1, dt * 2); const dist = (tall ? 16 : 13) * zoomK * camK, outd = m.z > l.D - .1, hw = tall ? 1.7 : 4.5; let tx = Math.max(Math.min(hw, l.W / 2), Math.min(Math.max(l.W - hw + 1, l.W / 2), m.x)), tz = Math.max(tall ? 3 : 2.5, Math.min(l.D - (tall ? 2 : 3), m.z)); if (outd) { tx = Math.max(-31, Math.min(l.W + 34, m.x + (drv && m.mv ? Math.sin(m.r) * 3 : 0))); tz = m.z < l.D + 4 ? Math.min(l.D + 2.5, m.z - .8) : m.z - 1.6; } else if (m.x < 0 || m.x > l.W) { tx = m.x; tz = l.D - .6; } v3.set(tx, 0, tz); if (pl) look.set(pl.cx, 0, pl.cz); else look.lerp(v3, Math.min(1, dt * 4));
     cam.position.set(look.x + Math.sin(YAW) * dist * .62, dist * .8, look.z + Math.cos(YAW) * dist * .62); cam.lookAt(look.x, .7, look.z); cam.updateMatrixWorld();
-    R.render(scene, cam); overlay(s, players, me, dt, t, focus, l, guide);
+    FX.render(scene, cam, look, lit, hidden()); overlay(s, players, me, dt, t, focus, l, guide);
   }
 
   // ---- طبقة الفقاعات ----
@@ -627,7 +646,7 @@ const View = (() => {
   const pc = v => v > 55 ? '#4ea33c' : v > 28 ? '#eda21b' : '#dc3b26';
   function text(str, x, y, size, fill, stroke) { cx.font = `${size}px Lalezar, Tahoma, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.direction = 'rtl'; if (stroke) { cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = stroke; cx.strokeText(str, x, y); } cx.fillStyle = fill; cx.fillText(str, x, y); }
   function overlay(s, players, me, dt, t, focus, l, guide) {
-    cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, vw, vh);
+    cx.setTransform(odpr, 0, 0, odpr, 0, 0); cx.clearRect(0, 0, vw, vh);
     if (pl) { for (const id of itemsOf(pl.st)) if (id !== pl.id) { const p = posOf(pl.st, id), [x, y] = proj(p[0], id[0] === 'r' ? .1 : .9, p[1]); if (!pl.pend) text(itemName(id), x, y, 15, '#fff6e3', '#40200e'); } return; }
     if (focus) { const [x, y] = proj(focus.x, focus.id[0] === 'b' ? 1 : 1.5, focus.z), b = Math.sin(t * 6) * 4; cx.fillStyle = '#ffd257'; cx.strokeStyle = '#5a2b0c'; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(x - 11, y - 22 + b); cx.lineTo(x + 11, y - 22 + b); cx.lineTo(x, y - 6 + b); cx.closePath(); cx.stroke(); cx.fill(); }
     if (guide && !(focus && focus.id === guide.id)) { // سهم المهمة
@@ -670,6 +689,6 @@ const View = (() => {
     }
     for (const f of floats) { f.l -= dt; const [x, y] = proj(f.x, 1.7 + (1.6 - f.l) * .8, f.z); cx.globalAlpha = Math.min(1, f.l * 2); text(f.str, x, y, 25, f.col, '#4a1f0a'); cx.globalAlpha = 1; } for (let i = floats.length; i--;) if (floats[i].l <= 0) floats.splice(i, 1);
   }
-  return { pic, ground, setPlace: p => (pl = p), init, load, zoom: z => (zoomK = z), frame, get ready() { return ready; }, info: () => R.info.render, lite, wallPic, onlost: null, dpr: () => dpr, icons, goodsIc, YAW, PCOL, resetEvents: () => lastE = -1 };
+  return { tick: adapt, pic, ground, setPlace: p => (pl = p), init, load, zoom: z => (zoomK = z), frame, get ready() { return ready; }, info: () => R.info.render, lite, wallPic, onlost: null, get gfx() { return gfx; }, setGfx, get rain() { return FX.st.rain; }, dpr: () => dpr, icons, goodsIc, YAW, PCOL, resetEvents: () => lastE = -1 };
 })();
 

@@ -151,10 +151,10 @@ const markup = (s, d) => priceOf(s, d) / DISH[d].p - 1, fair = s => Math.min(.9,
 const portions = (s, d) => Math.min(...NEED[d].map(([g, n]) => Math.floor(s.st[g] / n)));
 // سوق اليوم: كل يوم السعر والكمية بيتغيروا، وأحياناً بضاعة بتنقطع. n = كم صندوق ضايل عند أبو محمود
 const shopDay = s => s.ph === 2 ? s.d + 1 : s.d, dice = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
-function mkt(s, i) { const d = shopDay(s), a = dice(d, i + 1), b = dice(d + .37, i + 40), base = i < 2; if (i === 8) return { p: 1, n: 9 }; return { p: d < 2 ? 1 : Math.round((.8 + a * .55) * 20) / 20, n: Math.max(0, !base && d > 1 && b < .17 ? 0 : Math.round((base ? 7 : 1) + b * 4 + s.L * (base ? 2 : 1.2)) - (s.bt[i] || 0)) }; }
+function mkt(s, i) { const d = shopDay(s), a = dice(d, i + 1); if (i === 8) return { p: 1, n: 9 }; return { p: d < 2 ? 1 : Math.round((.8 + a * .55) * 20) / 20, n: 99 }; }
 const storeCap = s => [30, 60, 120, 240][s.u[5]], comingOf = (s, i) => GOODS[i].b * ((s.or ? s.or[2][i] : 0) + s.tr.g[i]);
 // أكثر عدد صناديق مسموح نطلبه: حسب المخزن وحسب التاجر
-const maxBox = (s, i, mk) => Math.max(0, i === 8 ? s.sh[1] ? PEN_MAX - s.st[8] - s.tr.g[8] - (s.or ? s.or[2][8] : 0) : 0 : Math.min(mk ? 99 : mkt(s, i).n, Math.floor((storeCap(s) - s.st[i] - comingOf(s, i)) / GOODS[i].b)));
+const maxBox = (s, i, mk) => Math.max(0, i === 8 ? s.sh[1] ? PEN_MAX - s.st[8] - s.tr.g[8] - (s.or ? s.or[2][8] : 0) : 0 : Math.floor((storeCap(s) - s.st[i] - comingOf(s, i)) / GOODS[i].b));
 const costOf = (s, d) => NEED[d].reduce((t, [g, n]) => t + n * GOODS[g].c * mkt(s, g).p, 0), boxCost = (s, i, mk) => GOODS[i].c * GOODS[i].b * mkt(s, i).p * (mk ? MARKET : carOff(s));
 const billOf = (s, g) => g.o.reduce((t, d) => t + priceOf(s, d), 0);
 // كيف الزبون بيدفع: بطاقة، أو ورقة أكبر من الحساب
@@ -362,20 +362,22 @@ function buy(s, kind, i, pl) {
   else if (kind === 'staff') s.em[i]++; else if (kind === 'expand') { const od = layout(s.L).D; s.L++; const nd = layout(s.L).D; for (const k in s.ps) if (s.ps[k][1] > od) s.ps[k] = [s.ps[k][0], r2(s.ps[k][1] + nd - od)]; settle(s); const t = s.tr; s.tr = { ...parkCar(s), g: t.g, l: t.l }; s.E = []; } else if (kind === 'up') s.u[i]++; else if (kind === 'shop') { s.sh[i] = 1; if (i) s.st[8] = Math.min(PEN_MAX, s.st[8] + (i === 1 ? 2 : 1)); else s.st[5] += 10; }
   else if (kind === 'paint') { s.wl[0] = i; s.wo[0] |= 1 << i; } else if (kind === 'art') { s.wl[1] = i; s.wo[1] |= 1 << i; } else if (kind === 'floor') s.fl = i;
   else { s.dc[i]++; if (i === 0) s.fl = s.dc[0]; }
-  const l = layout(s.L); ev(s, 'buy', l.W / 2, l.D / 2);
+  const l = layout(s.L); ev(s, 'buy', l.W / 2, l.D / 2); return true;
 }
 function startDay(s) {
   if (s.ph === 1) return;
   if (s.ph === 2) s.d++;
-  s.ph = 1; s.tm = DAY_LEN; s.sp = 2; s.sm = [0, 0, 0, 0, 0, 0, 0]; s.vs = [6, 9, 5]; s.J = []; s.jt = 25; if (s.au && !s.or && s.ol.some(v => v)) order(s, s.ol, 0);
+  s.by = null; s.bl = []; s.ph = 1; s.tm = DAY_LEN; s.sp = 2; s.sm = [0, 0, 0, 0, 0, 0, 0]; s.vs = [6, 9, 5]; s.J = []; s.jt = 25; if (s.au && !s.or && s.ol.some(v => v)) order(s, s.ol, 0);
   if (s.m < -20 && !DISH.some((_, i) => canMake(s, i)) && !s.or) { s.st[0] += 8; s.st[1] += 4; ev(s, 'gift', 7.9, 5); }
   ev(s, 'bell', layout(s.L).door.x, layout(s.L).D);
 }
 function command(s, who, a) {
   const [, type, x, y] = a;
+  if (s.by && s.by !== who && ['s', 'b', 'mv', 'fi'].includes(type) && s.ph === 2) return; // واحد عم يتسوق، والباقي بيشوفوا وبيستنوا دورهم
+  if (type === 'sh') { if (s.ph === 2 && x) { if (!s.by) s.by = who; } else if (s.by === who) s.by = null; return; }
   if (type === 'i' && typeof x === 'string') interact(s, who, x, y);
   else if (type === 'g') fetchRaw(s, who, x);
-  else if (type === 'b') buy(s, x, y, a[4]);
+  else if (type === 'b') { if (buy(s, x, y, a[4])) s.bl = [...(s.bl || []), [++s.bn || (s.bn = 1), who, String(x), y | 0]].slice(-8); }
   else if (type === 'mv' && typeof x === 'string' && Array.isArray(y)) { if (itemsOf(s).includes(x) && !inUse(s, x) && !placeErr(s, x, y[0], y[1])) { s.ps[x] = [r2(y[0]), r2(y[1])]; for (const e of s.E) if (e) e.k = ''; ev(s, 'put', y[0], y[1]); } }
   else if (type === 's') startDay(s);
   else if (type === 'p') checkout(s, x, y); else if (type === 'o') { if (y !== 2 || s.tr.d === who) order(s, x, y); } else if (type === 'm') sellMeat(s, x, y); else if (type === 'h') haggle(s, x, y);

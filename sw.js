@@ -1,5 +1,5 @@
 // كود اللعبة: من النت أول عشان التحديثات، وإذا ما في نت من النسخة المحفوظة. المجسمات والخطوط: المحفوظ أول.
-const C = 'hara-3';
+const C = 'hara-4';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('hara-') && n !== C).map(n => caches.delete(n)))).then(() => clients.claim())));
 self.addEventListener('fetch', e => {
