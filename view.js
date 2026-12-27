@@ -5,12 +5,14 @@ const View = (() => {
   const lite = /[?#&]lite/.test(location.href) || (window.matchMedia && matchMedia('(pointer: coarse)').matches); let need = false;
   const regs = [], C = {}, geo = {}, G = (k, f) => geo[k] || (geo[k] = f());
   const reg = (m, e = 1) => { m.userData.e = e; regs.push(m); return m; };
+  // الجوال: مادة أخف بكثير بنفس الشكل تقريباً
+  const Std = lite ? function (o) { const { roughness: r = 1, metalness: mt = 0, ...q } = o, m = new T3.MeshPhongMaterial({ ...q, shininess: 4 + 90 * (1 - r) * (1 - r), specular: new T3.Color().setScalar(mt > .5 ? .35 : .22 * (1 - r)) }); m.userData.mt = mt > .5; return FX.shine(m); } : T3.MeshStandardMaterial;
   // أنواع السطوح: m مطفي، g لامع (سيراميك/زيت)، s معدن
   const KIND = { m: [.82, 0, .7], g: [.24, 0, 1], s: [.32, .95, 1.25] };
-  const std = (k, o) => reg(new T3.MeshStandardMaterial({ roughness: KIND[k][0], metalness: KIND[k][1], ...o }), KIND[k][2]);
+  const std = (k, o) => reg(new Std({ roughness: KIND[k][0], metalness: KIND[k][1], ...o }), KIND[k][2]);
   const VC = {}; for (const k in KIND) VC[k] = FX.detail(k === 'm' ? reg(new T3.MeshLambertMaterial({ vertexColors: true }), .7) : std(k, { vertexColors: true }), k); VC.c = FX.cloth(new T3.MeshLambertMaterial({ vertexColors: true, side: T3.DoubleSide }));
   const mat = (c, k = 'm') => C[c + k] || (C[c + k] = Object.assign(new T3.MeshBasicMaterial({ color: c }), { kind: k })); // بينتحول لـ VC وقت الدمج
-  const glows = {}; const glow = (c, day = .5, night = day) => glows[c + day + night] || (glows[c + day + night] = Object.assign(new T3.MeshStandardMaterial({ color: c, emissive: c, roughness: .5 }), { gd: day, gn: night }));
+  const glows = {}; const glow = (c, day = .5, night = day) => glows[c + day + night] || (glows[c + day + night] = Object.assign(new Std({ color: c, emissive: c, roughness: .5 }), { gd: day, gn: night }));
   const M = {};
   const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new T3.Mesh(g, typeof m === 'string' ? mat(m) : m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; return o; };
   const box = (w, h, d, m, x, y, z) => mesh(G('b' + [w, h, d], () => {
@@ -72,16 +74,29 @@ const View = (() => {
   async function load(progress) {
     let done = 0; const jobs = [], tl = new T3.TextureLoader(), gl = new GLTFLoader(), P = f => jobs.push(retry(f).then(() => progress(++done / jobs.length)));
     // rep: كم مرة بتتكرر بالمتر
-    const T = (n, rep, rough, nsc = 1, soft) => async () => { const f = s => tl.loadAsync('assets/' + n + s + '.webp').then(t => { t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = lite ? 3 : 8; if (!s) t.encoding = T3.sRGBEncoding; return t; }); const [map, normalMap] = await Promise.all([f(''), f('_n')]); const o = { map }; if (normalMap) { o.normalMap = normalMap; o.normalScale = new T3.Vector2(nsc, nsc); } M[n] = reg(soft ? new T3.MeshLambertMaterial(o) : new T3.MeshStandardMaterial({ ...o, roughness: rough }), .7); if (/tile|kfloor/.test(n)) FX.ground(M[n], 0, n === 'kfloor' ? '.55' : '.5'); if (n === 'street') FX.ground(M[n], 1); };
-    const av = i => () => gl.loadAsync('assets/' + AV[i] + '.json').then(g => { const s = g.scene; s.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = !lite; o.receiveShadow = !lite; o.frustumCulled = false; o.material = reg(new T3.MeshLambertMaterial({ map: m.map, alphaTest: m.alphaTest, side: m.side }), .55); FX.rim(o.material); o.material.name = m.name; } }); if (i === 1) hat(s); tpl[i] = s; });
+    const T = (n, rep, rough, nsc = 1, soft) => async () => { const f = s => tl.loadAsync('assets/' + n + s + '.webp').then(t => { t.wrapS = t.wrapT = T3.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = lite ? 3 : 8; if (!s) t.encoding = T3.sRGBEncoding; return t; }); const [map, normalMap] = await Promise.all([f(''), f('_n')]); const o = { map }; if (normalMap && !(lite && !soft)) { o.normalMap = normalMap; o.normalScale = new T3.Vector2(nsc, nsc); } M[n] = reg(soft ? new T3.MeshLambertMaterial(o) : new Std({ ...o, roughness: rough }), .7); if (/tile|kfloor/.test(n)) FX.ground(M[n], 0, n === 'kfloor' ? '.55' : '.5'); if (n === 'street') FX.ground(M[n], 1); };
+    const av = i => () => gl.loadAsync('assets/' + AV[i] + '.json').then(g => { const s = g.scene; s.traverse(o => { if (o.isMesh) { const m = o.material; o.castShadow = !lite; o.receiveShadow = !lite; o.frustumCulled = false; o.material = reg(new T3.MeshLambertMaterial({ map: m.map, alphaTest: m.alphaTest, side: m.side }), .55); FX.rim(o.material); o.material.name = m.name; } }); slim(s); if (i === 1) hat(s); tpl[i] = s; });
     P(T('stone', .42, .92, 1.2, 1)); P(T('street', .3, .9, 1.3, 1)); P(T('wood', .8, .5, .8)); P(T('rug', 1, .98, 1, 1)); P(T('kfloor', .5, .45, .7)); P(T('metal', .8, .34, .3)); P(T('tile0', .5, .6, .7));
     P(async () => { const j = await fetch('assets/anims.json').then(r => r.json()); for (const k in j) { const r = {}; for (const b in j[k].r) r[b.replace(/\s/g, '_')] = new Float32Array(j[k].r[b]); j[k].r = r; } clips = j; });
     [0, 1, 2, 3, 4, 5, 10].forEach(i => P(av(i))); P(() => gl.loadAsync('assets/plant.json').then(g => plantG = g.scene)); P(() => gl.loadAsync('assets/teacup.json').then(g => cupG = g.scene)); P(() => Promise.race([document.fonts ? document.fonts.load('40px Lalezar', 'مطعم') : 0, wait(2500)]).catch(() => { }));
-    await Promise.all(jobs); M.metal.metalness = .9; M.metal.userData.e = 1.3;
+    await Promise.all(jobs); M.metal.metalness = .9; M.metal.userData.e = 1.3; if (lite) { M.metal.userData.mt = true; M.metal.specular.setScalar(.3); FX.shine(M.metal); }
     [plantG, cupG].forEach(s => s.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; reg(o.material, .6); } })); cupG.userData.dyn = 1;
     start();
     // الباقي بيتحمّل وانتوا بتلعبوا
     (async () => { for (const n of ['tile1', 'tile2', 'tile3']) await retry(T(n, .5, n === 'tile3' ? .2 : .34, .6)).then(() => key = '').catch(() => { }); for (const i of [6, 7, 8, 9, 11, 12]) await retry(av(i)).catch(() => { }); })();
+  }
+  // كل شخص قطعة وحدة بصورة وحدة بدل 3 قطع
+  function slim(s) {
+    const l = []; s.traverse(o => o.isSkinnedMesh && l.push(o)); const n = l.length; if (!n || l.some(o => o.skeleton !== l[0].skeleton && o.skeleton.bones.some((b, i) => b !== l[0].skeleton.bones[i]))) return;
+    const c = document.createElement('canvas'), z = 512; c.width = z * n; c.height = z; const g = c.getContext('2d'); let nv = 0, ni = 0;
+    l.forEach((o, i) => { g.drawImage(o.material.map.image, i * z, 0, z, z); nv += o.geometry.attributes.position.count; ni += o.geometry.index.count * (o.material.side === T3.DoubleSide ? 2 : 1); });
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), UV = new Float32Array(nv * 2), SI = new Uint8Array(nv * 4), SW = new Float32Array(nv * 4), I = new Uint16Array(ni); let v = 0, j = 0;
+    l.forEach((o, i) => {
+      const a = o.geometry.attributes, k = a.position.count, x = o.geometry.index; for (let e = 0; e < k; e++) { const w = v + e; P.set([a.position.getX(e), a.position.getY(e), a.position.getZ(e)], w * 3); N.set([a.normal.getX(e), a.normal.getY(e), a.normal.getZ(e)], w * 3); UV[w * 2] = (i + Math.max(.004, Math.min(.996, a.uv.getX(e)))) / n; UV[w * 2 + 1] = a.uv.getY(e); for (const [q, d] of [[a.skinIndex, SI], [a.skinWeight, SW]]) d.set([q.getX(e), q.getY(e), q.getZ(e), q.getW(e)], w * 4); }
+      for (let e = 0; e < x.count; e++) I[j++] = v + x.getX(e); if (o.material.side === T3.DoubleSide) for (let e = 0; e < x.count; e += 3) { I[j++] = v + x.getX(e); I[j++] = v + x.getX(e + 2); I[j++] = v + x.getX(e + 1); } v += k;
+    });
+    const q = new T3.BufferGeometry(), t = new T3.CanvasTexture(c), o = l[0]; t.flipY = false; t.encoding = T3.sRGBEncoding; t.anisotropy = lite ? 2 : 4; [['position', P, 3], ['normal', N, 3], ['uv', UV, 2], ['skinIndex', SI, 4], ['skinWeight', SW, 4]].forEach(([k, a, m]) => q.setAttribute(k, new T3.BufferAttribute(a, m))); q.setIndex(new T3.BufferAttribute(I, 1));
+    o.geometry = q; o.material.map = t; o.material.alphaTest = n > 2 ? .4 : 0; o.material.side = T3.FrontSide; l.slice(1).forEach(m => m.parent.remove(m)); if (R) R.initTexture(t);
   }
   function hat(s) { s.updateMatrixWorld(true); let h; s.traverse(o => { if (o.name === 'Bip01_Head') h = o; }); const p = h.getWorldPosition(new T3.Vector3()), f = bake(grp(lathe('fez', [[0, .125], [.07, .125], [.078, .118], [.098, .0], [.1, -.012], [0, -.012]], '#8c1c20'), cyl(.004, .004, .02, '#14100e', 0, .132, 0, 6), rot(box(.012, .012, .09, '#14100e', 0, .134, -.04), 0, 0, 0), cyl(.007, .012, .1, '#14100e', 0, .08, -.094, 8))); f.position.set(p.x, p.y + .165, p.z + .012); f.rotation.x = -.1; s.add(f); f.updateMatrixWorld(true); h.attach(f); }
 
@@ -161,6 +176,7 @@ const View = (() => {
   let blobM;
   function person(i) { if (!tpl[i]) i = [4, 5, 10][i % 3];
     const g = grp(), s = cloneSkinned(tpl[i]), bones = {}, f = WOMEN[i] ? 'f' : 'm'; g.add(s); s.traverse(o => { if (o.isBone || /^Bip01/.test(o.name)) bones[o.name] = o; });
+    for (const b in bones) if (b !== 'Bip01' && clips && !clips.mi.r[b]) { bones[b].updateMatrix(); bones[b].matrixAutoUpdate = false; }
     const sh = mesh(blobG, blobM, 0, .012, 0); sh.rotation.x = -Math.PI / 2; sh.castShadow = sh.receiveShadow = false; g.add(sh); let sd = null; if (lite) { const l = []; s.traverse(o => o.isSkinnedMesh && l.push(o)); sd = l.map(o => { const m = new T3.SkinnedMesh(o.geometry, shadeM); m.bind(o.skeleton, o.bindMatrix); m.frustumCulled = m.castShadow = m.receiveShadow = false; m.renderOrder = 1; o.parent.add(m); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); return m; }); }
     g.userData = { sd, bones, f, hip: bones.Bip01.position.y, base: bones.Bip01.position.clone(), qs: {}, t0: Math.random() * 6, ik: 0 }; return g;
   }
@@ -177,7 +193,7 @@ const View = (() => {
   }
   function pose(g, t, moving, act, sitting, dt, speed = 1) {
     const u = g.userData, c = clips[(u.f) + (sitting ? 's' : moving ? 'w' : 'i')]; u.root = g; u.ph = (u.ph === undefined ? u.t0 : u.ph) + dt * (moving ? speed : 1); const x = (u.ph / c.d % 1) * c.n, i = Math.floor(x) % c.n, j = (i + 1) % c.n, fr = x - Math.floor(x), k = Math.min(1, dt * (moving ? 20 : 9));
-    for (const b in c.r) { const o = u.bones[b]; if (!o) continue; const r = c.r[b]; q1.fromArray(r, i * 4); q2.fromArray(r, j * 4); q1.slerp(q2, fr); const s = u.qs[b]; if (!s) u.qs[b] = q1.clone(); else s.slerp(q1, k); o.quaternion.copy(u.qs[b]); }
+    for (const b in c.r) { const o = u.bones[b]; if (!o || !o.matrixAutoUpdate) continue; const r = c.r[b]; q1.fromArray(r, i * 4); q2.fromArray(r, j * 4); q1.slerp(q2, fr); const s = u.qs[b]; if (!s) u.qs[b] = q1.clone(); else s.slerp(q1, k); o.quaternion.copy(u.qs[b]); if (lite && b.includes('Finger')) { o.updateMatrix(); o.matrixAutoUpdate = false; } }
     const hy = (c.y[i] + (c.y[j] - c.y[i]) * fr) * u.hip / (u.f === 'f' ? .919 : .9); u.hy = u.hy === undefined ? hy : u.hy + (hy - u.hy) * k; u.bones.Bip01.position.y = u.hy;
     u.ik += ((act ? 1 : 0) - u.ik) * Math.min(1, dt * 9); if (u.ik > .02) {
       const m = act || u.act; u.act = m; g.updateMatrixWorld(true); const W = u.ik;
@@ -321,7 +337,7 @@ const View = (() => {
     // الظل بيلحق الكاميرا بخطوات، وعلى الجوال بيترسم بس لما يتغير إشي
     const moved = Math.abs(look.x - shX) > (lite ? 5 : 1) || Math.abs(look.z - shZ) > (lite ? 4 : 1); if (moved) { shX = look.x; shZ = look.z; }
     if (!lite || moved || need || t - shT > 4) { const dv = v3.set(7 + an * 8, 18 - an * 9, 4), ln = dv.length(), d = dv.clone().normalize(), rt = new T3.Vector3(0, 1, 0).cross(d).normalize(), up = d.clone().cross(rt), px = (lite ? 36 : 28) / sun.shadow.mapSize.x, c = new T3.Vector3(shX, 0, shZ), sn = v => Math.round(c.dot(v) / px) * px; sun.target.position.copy(rt.clone().multiplyScalar(sn(rt)).addScaledVector(up, sn(up)).addScaledVector(d, c.dot(d))); sun.position.copy(sun.target.position).addScaledVector(d, ln); R.shadowMap.needsUpdate = lite || (fno & 1) === 0; if (lite) { shT = t; need = false; } }
-    const env = .6 - lit * .48; for (const m of regs) m.envMapIntensity = m.userData.e * env; for (const k in glows) { const m = glows[k]; m.emissiveIntensity = (m.gd + (m.gn - m.gd) * lit) * (1 + lit * .5); }
+    const env = .6 - lit * .48; for (const m of regs) m.envMapIntensity = m.userData.e * env; FX.U.fxE.value = env; for (const k in glows) { const m = glows[k]; m.emissiveIntensity = (m.gd + (m.gn - m.gd) * lit) * (1 + lit * .5); }
     // كل ضو إله مكان ثابت، ما بيلحق اللاعب
     pts.forEach((p, i) => { const q = fixed[i]; p.intensity = q ? q[3] * (.12 + .88 * lit) * 1.5 : 0; if (q) { p.position.set(q[0], q[1], q[2]); p.distance = Math.max(lite ? 14 : 11, L.W * .55); } }); if (poolM) poolM.opacity = .95 * lit;
     { const k = 1 / Math.max(9.5, 18 - an * 9); shU.value.set((7 + an * 8) * k, 4 * k); shO.value = (.7 - lit * .24) * (1 - wet * .5); }
@@ -330,7 +346,7 @@ const View = (() => {
   // ---- الشارع والمحلات ----
   const cvTex = (w, h, f, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T3.CanvasTexture(c); t.encoding = T3.sRGBEncoding; t.anisotropy = 4; if (rep) t.wrapS = t.wrapT = T3.RepeatWrapping; return t; };
   const signs = {}; function sign(str, w, h, bg = '#1d5560', fg = '#ffe2a0') {
-    const m = signs[str + bg] || (signs[str + bg] = reg(new T3.MeshStandardMaterial({ roughness: .6, emissive: '#ffffff', emissiveIntensity: .22, map: cvTex(512, Math.round(512 * h / w), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = '#d2a24a'; g.lineWidth = 9; g.strokeRect(9, 9, W - 18, H - 18); g.fillStyle = fg; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; let z = H * .62; do g.font = `${z}px Lalezar, Tahoma, sans-serif`; while (g.measureText(str).width > W * .86 && (z -= 4) > 10); g.fillText(str, W / 2, H / 2 + z * .04); }) }), .5)); m.emissiveMap = m.map;
+    const m = signs[str + bg] || (signs[str + bg] = reg(new Std({ roughness: .6, emissive: '#ffffff', emissiveIntensity: .22, map: cvTex(512, Math.round(512 * h / w), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = '#d2a24a'; g.lineWidth = 9; g.strokeRect(9, 9, W - 18, H - 18); g.fillStyle = fg; g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; let z = H * .62; do g.font = `${z}px Lalezar, Tahoma, sans-serif`; while (g.measureText(str).width > W * .86 && (z -= 4) > 10); g.fillText(str, W / 2, H / 2 + z * .04); }) }), .5)); m.emissiveMap = m.map;
     const p = mesh(new T3.PlaneGeometry(w, h), m); p.position.z = .032; return grp(box(w + .06, h + .06, .06, '#4a2a17'), p);
   }
   // دهان الحيطان والرسمات: c لون، a رسمة
@@ -466,7 +482,7 @@ const View = (() => {
   // ---- تهيئة ----
   let glc;
   function init(gl, overlay) {
-    glc = gl; ov = overlay; cx = ov.getContext('2d');
+    glc = gl; ov = overlay; cx = ov.getContext('2d'); ov.classList.toggle('vg', FX.st.tier < 2);
     gl.addEventListener('webglcontextlost', e => { e.preventDefault(); View.onlost && View.onlost(); }); R = new T3.WebGLRenderer({ canvas: gl, antialias: true, powerPreference: 'high-performance' }); FX.init(R); R.outputEncoding = T3.sRGBEncoding; R.toneMapping = T3.ACESFilmicToneMapping; R.toneMappingExposure = .96; R.shadowMap.enabled = true; R.shadowMap.type = lite ? T3.PCFShadowMap : T3.PCFSoftShadowMap; R.shadowMap.autoUpdate = false;
     const cv = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d')); return new T3.CanvasTexture(c); };
     puffTex = cv(64, 64, g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 31); r.addColorStop(0, 'rgba(255,255,255,.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -475,7 +491,7 @@ const View = (() => {
     // ظل على شكل إنسان، ممدود بعكس الشمس (الجوال ما بيرسم ظل حقيقي للناس عشان السرعة)
     shadeM = new T3.MeshBasicMaterial({ color: '#120a06', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, stencilWrite: true, stencilFunc: T3.EqualStencilFunc, stencilRef: 0, stencilZPass: T3.IncrementStencilOp });
     shadeM.onBeforeCompile = q => { q.uniforms.shU = shU; q.uniforms.shO = shO; q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nuniform vec2 shU; varying float shH;').replace('#include <project_vertex>', 'vec4 shW = modelMatrix * vec4(transformed, 1.); shH = max(0., shW.y); shW.xz -= shU * shH; shW.y = .028; vec4 mvPosition = viewMatrix * shW; gl_Position = projectionMatrix * mvPosition;'); q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform float shO; varying float shH;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = shO * (1. - .5 * clamp(shH / 1.8, 0., 1.));'); };
-    aoM = new T3.MeshBasicMaterial({ map: puffTex, color: '#1a0d05', transparent: true, opacity: .8, depthWrite: false }); dropM = new T3.MeshStandardMaterial({ color: '#cfeaf2', emissive: '#4f8fa0', emissiveIntensity: .4, roughness: .1 });
+    aoM = new T3.MeshBasicMaterial({ map: puffTex, color: '#1a0d05', transparent: true, opacity: .8, depthWrite: false }); dropM = new Std({ color: '#cfeaf2', emissive: '#4f8fa0', emissiveIntensity: .4, roughness: .1 });
     // انعكاسات: سما وأرض وشبابيك
     const eq = cv(256, 128, g => { const r = g.createLinearGradient(0, 0, 0, 128); [[0, '#dfe9f5'], [.45, '#f3dfc2'], [.52, '#a5825c'], [1, '#3a2a1d']].forEach(([a, c]) => r.addColorStop(a, c)); g.fillStyle = r; g.fillRect(0, 0, 256, 128); g.fillStyle = '#ffffff'; [20, 95, 170, 225].forEach(x => g.fillRect(x, 18, 16, 26)); g.fillStyle = '#2d2119'; [60, 140, 200].forEach(x => g.fillRect(x, 40, 22, 30)); }); eq.mapping = T3.EquirectangularReflectionMapping; eq.encoding = T3.sRGBEncoding;
     const pm = new T3.PMREMGenerator(R); init.env = pm.fromEquirectangular(eq).texture; pm.dispose();
@@ -537,19 +553,19 @@ const View = (() => {
   let camK = 1, fno = 0, ready = false, zoomK = 1;
   let vw, vh, dpr, odpr, slow = 0;
   // الوضوح ما بينزل عن حد معيّن أبداً. إذا الجوال تعب، بنخفف المؤثرات أول، وإذا ما فرق التخفيف بيرجع كل إشي
-  const TOP = lite ? 1.75 : 2, LOW = lite ? 1.5 : 1.6, FULL = lite ? 2 : 3; let qmax = TOP, was = 0, hold = 0, odd = 0;
-  const fresh = () => { slow = .016; was = 0; odd = 0; frame.q = 0; qmax = TOP; if (cam) resize(); };
+  const TOP = lite ? 1.75 : 2, LOW = lite ? 1.5 : 1.6, FULL = lite ? 1 : 3; let kept = 0, qmax = TOP, was = 0, hold = 0, odd = 0;
+  const fresh = () => { slow = .016; was = 0; odd = 0; frame.q = 0; qmax = gfx === 1 || kept ? LOW : TOP; if (ov) ov.classList.toggle('vg', FX.st.tier < 2); if (cam) resize(); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { fresh(); [250, 1000, 2500].forEach(ms => setTimeout(() => { if (cam && (vw !== Screen.w || vh !== Screen.h)) resize(); }, ms)); } }); addEventListener('pageshow', () => fresh());
   function adapt(dt, t) {
     if (dt > .12 && odd < 12) { odd++; return; } if (dt <= .12) odd = 0; slow = slow * .96 + dt * .04; if (t - (frame.q || (frame.q = t + 5)) < 2.5) return; frame.q = t; const lim = lite ? .026 : .03;
     const low = (gfx || FX.st.tier < 2) && qmax === LOW && (gfx || !sun.castShadow);
     if (slow < lim) { was = 0; return; } if (t < hold && slow < .042) return; if (!was) was = slow;
-    if (low) { if (slow > was * .88 && slow < .037) { if (!gfx) { FX.st.tier = FULL; sun.castShadow = true; } qmax = TOP; resize(); } was = 0; hold = t + 120; slow = .016; return; } // التخفيف ما فرق: الجوال نفسه محدد السرعة، فبنرجّع كل إشي
-    slow = .016; frame.q = t + 1.2; if (!gfx && FX.st.tier > 1 && (FX.st.tier > 2 || qmax === LOW)) FX.st.tier--; else if (qmax > LOW) { qmax = LOW; resize(); } else if (!gfx) sun.castShadow = false;
+    if (low) { if (slow > was * .88 && slow < .037) { if (!gfx) { FX.st.tier = FULL; sun.castShadow = true; } kept = 0; fresh(); } was = 0; hold = t + 120; slow = .016; return; } // التخفيف ما فرق: الجوال نفسه محدد السرعة، فبنرجّع كل إشي
+    slow = .016; frame.q = t + 1.2; if (!gfx && FX.st.tier > 1 && (FX.st.tier > 2 || qmax === LOW)) { FX.st.tier--; ov.classList.toggle('vg', FX.st.tier < 2); } else if (qmax > LOW) { qmax = LOW; kept = 1; resize(); } else if (!gfx) sun.castShadow = false;
   }
   // شكل اللعبة: 0 تلقائي، 1 خفيف، 3 سينمائي
-  let gfx = 0; const setGfx = v => { gfx = v; FX.st.tier = v || FULL; hold = 0; if (sun) sun.castShadow = true; fresh(); try { localStorage.setItem('hara-gfx', v); } catch { } };
-  try { gfx = +localStorage.getItem('hara-gfx') || 0; FX.st.tier = gfx || FULL; } catch { FX.st.tier = FULL; }
+  let gfx = 0; const setGfx = v => { gfx = v; FX.st.tier = v || FULL; hold = kept = 0; if (sun) sun.castShadow = true; fresh(); try { localStorage.setItem('hara-gfx2', v); } catch { } };
+  try { gfx = +localStorage.getItem('hara-gfx2') || 0; FX.st.tier = gfx || FULL; } catch { FX.st.tier = FULL; }
   const hidden = () => { const l = []; for (const o of [cells, foot, ghost]) o && l.push(o); return l; };
   let flagged = 0; const rainy = s => s.d % 4 === 0 && s.ph === 1 && s.tm < DAY_LEN * .72 && s.tm > DAY_LEN * .12 ? 1 : 0;
   function cine(s, t, dt) {
@@ -602,7 +618,8 @@ const View = (() => {
     }
   }
   // الناس البعاد ما بينحسبوا، وعلى الجوال حركتهم كل إطارين
-  function npc(g, t, mv, act, sit, dt, sp) { const u = g.userData, p = g.position; if (u.ix === undefined) u.ix = Math.random() * 2 | 0; u.acc = (u.acc || 0) + dt; g.visible = Math.abs(p.x - look.x) < 12.5 && Math.abs(p.z - look.z) < 11; if (!g.visible || (lite && (fno + u.ix) & 1)) return; pose(g, t, mv, act, sit, Math.min(.3, u.acc), sp); u.acc = 0; }
+  const fru = new T3.Frustum(), frm = new T3.Matrix4(), bs = new T3.Sphere(new T3.Vector3(), 2.7), inView = p => { bs.center.set(p.x, .9, p.z); return fru.intersectsSphere(bs); };
+  function npc(g, t, mv, act, sit, dt, sp) { const u = g.userData, p = g.position; if (u.ix === undefined) u.ix = Math.random() * 6 | 0; u.acc = (u.acc || 0) + dt; g.visible = Math.abs(p.x - look.x) < 12.5 && Math.abs(p.z - look.z) < 11 && inView(p); if (!g.visible || (lite && (fno + u.ix) % (sit ? 3 : 2))) return; pose(g, t, mv, act, sit, Math.min(.3, u.acc), sp); u.acc = 0; }
   function turn(o, a, dt) { let d = a - o.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); o.rotation.y += d * Math.min(1, dt * 12); }
 
   const wiping = (s, id) => Object.values(s.W).some(w => w[0] === id);
@@ -638,7 +655,7 @@ const View = (() => {
     // كاميرا
     const l = layout(s.L), tall = vh > vw, m = players.find(p => p.id === me) || { x: l.W / 2, z: l.D / 2 };
     const drv = s.u[2] && s.tr.d === me; camK += ((pl ? 1.25 : drv ? 1.3 : 1) - camK) * Math.min(1, dt * 2); const dist = (tall ? 14.2 : 11.3) * zoomK * camK, outd = m.z > l.D - .1, hw = tall ? 1.5 : 3.9; let tx = Math.max(Math.min(hw, l.W / 2), Math.min(Math.max(l.W - hw + 1, l.W / 2), m.x)), tz = Math.max(tall ? 3 : 2.5, Math.min(l.D - (tall ? 2 : 3), m.z)); if (outd) { tx = Math.max(-31, Math.min(l.W + 34, m.x + (drv && m.mv ? Math.sin(m.r) * 3 : 0))); tz = m.z < l.D + 4 ? Math.min(l.D + 2.5, m.z - .8) : m.z - 1.6; } else if (m.x < 0 || m.x > l.W) { tx = m.x; tz = l.D - .6; } v3.set(tx, 0, tz); if (pl) look.set(pl.cx, 0, pl.cz); else look.lerp(v3, Math.min(1, dt * 4));
-    cam.position.set(look.x + Math.sin(YAW) * dist * .62, dist * .8, look.z + Math.cos(YAW) * dist * .62); cam.lookAt(look.x, .7, look.z); cam.updateMatrixWorld();
+    cam.position.set(look.x + Math.sin(YAW) * dist * .62, dist * .8, look.z + Math.cos(YAW) * dist * .62); cam.lookAt(look.x, .7, look.z); cam.updateMatrixWorld(); fru.setFromProjectionMatrix(frm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const warm = []; if (!frame.warm) { frame.warm = 1; world.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; warm.push(o); } }); } // أول إطار بيجهّز الشارع كله، عشان ما يعلّق أول ما تطلعوا
     FX.render(scene, cam, look, lit, hidden(), look.z < l.D + 1); for (const o of warm) o.frustumCulled = true; overlay(s, players, me, dt, t, focus, l, guide);
   }
@@ -647,7 +664,14 @@ const View = (() => {
   const rr = (x, y, w, h, r) => { cx.beginPath(); if (cx.roundRect) return cx.roundRect(x, y, w, h, r); r = Math.min(r, w / 2, h / 2); cx.moveTo(x + r, y); cx.arcTo(x + w, y, x + w, y + h, r); cx.arcTo(x + w, y + h, x, y + h, r); cx.arcTo(x, y + h, x, y, r); cx.arcTo(x, y, x + w, y, r); cx.closePath(); };
   function bubble(x, y, w, h, bg) { cx.fillStyle = 'rgba(50,20,5,.35)'; rr(x - w / 2, y - h + 3, w, h, 11); cx.fill(); cx.fillStyle = bg; rr(x - w / 2, y - h, w, h, 11); cx.fill(); cx.beginPath(); cx.moveTo(x - 7, y - 1); cx.lineTo(x, y + 8); cx.lineTo(x + 7, y - 1); cx.fill(); }
   const pc = v => v > 55 ? '#4ea33c' : v > 28 ? '#eda21b' : '#dc3b26';
-  function text(str, x, y, size, fill, stroke) { cx.font = `${size}px Lalezar, Tahoma, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.direction = 'rtl'; if (stroke) { cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = stroke; cx.strokeText(str, x, y); } cx.fillStyle = fill; cx.fillText(str, x, y); }
+  // الكلام بينرسم مرة وبينحفظ كصورة، الرسم من جديد كل إطار ثقيل
+  const words = new Map();
+  function text(str, x, y, size, fill, stroke) {
+    const k = [str, size, fill, stroke, odpr].join('|'); let w = words.get(k);
+    if (!w) { if (words.size > 160) words.clear(); const c = document.createElement('canvas'), m = cx; m.font = `${size}px Lalezar, Tahoma, sans-serif`; const W = Math.ceil(m.measureText(str).width) + 14, H = Math.ceil(size * 1.7) + 8; c.width = W * odpr; c.height = H * odpr; cx = c.getContext('2d'); cx.scale(odpr, odpr); try { ink(str, W / 2, H / 2, size, fill, stroke); } finally { cx = m; } words.set(k, w = { c, W, H }); }
+    cx.drawImage(w.c, x - w.W / 2, y - w.H / 2, w.W, w.H);
+  }
+  function ink(str, x, y, size, fill, stroke) { cx.font = `${size}px Lalezar, Tahoma, sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.direction = 'rtl'; if (stroke) { cx.lineWidth = 4; cx.lineJoin = 'round'; cx.strokeStyle = stroke; cx.strokeText(str, x, y); } cx.fillStyle = fill; cx.fillText(str, x, y); }
   function overlay(s, players, me, dt, t, focus, l, guide) {
     cx.setTransform(odpr, 0, 0, odpr, 0, 0); cx.clearRect(0, 0, vw, vh);
     if (pl) { for (const id of itemsOf(pl.st)) if (id !== pl.id) { const p = posOf(pl.st, id), [x, y] = proj(p[0], id[0] === 'r' ? .1 : .9, p[1]); if (!pl.pend) text(itemName(id), x, y, 15, '#fff6e3', '#40200e'); } return; }

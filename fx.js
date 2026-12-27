@@ -15,14 +15,20 @@ const FX = (() => {
   if (lite) { const K = T3.ShaderChunk, s = K.shadowmap_pars_fragment, a = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'); if (a > 0 && b > a) K.shadowmap_pars_fragment = s.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF )
     vec2 px = vec2( 1.1 ) / shadowMapSize; shadow = ( texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( px.x, px.y * .4 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( - px.x, - px.y * .4 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( - px.x * .4, px.y ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( px.x * .4, - px.y ), shadowCoord.z ) ) * .2;
   ` + s.slice(b); }
-  const hook = (m, key, vs, fs) => { m.onBeforeCompile = q => { Object.assign(q.uniforms, U); const rep = (s, l) => l.reduce((a, [k, v]) => a.replace(k, v), s); q.vertexShader = rep(q.vertexShader, vs); q.fragmentShader = rep(q.fragmentShader, fs); }; m.customProgramCacheKey = () => key; return m; };
-  const HEAD = 'uniform float fxT, fxK, fxW, fxL; uniform sampler2D fxN, fxR; uniform mat4 fxM; uniform vec3 fxS; uniform vec2 fxB;\n', C = '#include <common>', OUT = '#include <output_fragment>';
+  // الجوال: ألوان السينما بتنحسب مع الرسم مباشرة، بدون ما نرسم الصورة مرتين (toneMappingExposure = قديش الدنيا ليل)
+  if (lite) T3.ShaderChunk.tonemapping_pars_fragment = T3.ShaderChunk.tonemapping_pars_fragment.replace('color *= toneMappingExposure / 0.6;', `float lt = toneMappingExposure, lm = dot(color, vec3(.2126, .7152, .0722)); color *= mix(mix(vec3(.93, .985, 1.07), vec3(.86, .95, 1.2), lt), mix(vec3(1.07, 1.01, .9), vec3(1.08, 1., .88), lt), smoothstep(.02, .75, lm)); color = max(vec3(0.), mix(vec3(lm), color, mix(1.2, 1.12, lt))) * mix(1.28, 1.75, lt);`).replace('return saturate( color );\n}\nvec3 CustomToneMapping', 'color = saturate(color); return mix(color, color * color * (3. - 2. * color), .42);\n}\nvec3 CustomToneMapping');
+  // لمعة رخيصة للجوال بدل حساب الانعكاس الكامل
+  U.fxE = { value: .6 };
+  const SHINE = mt => `{ vec3 vd = normalize(vViewPosition), rr = inverseTransformDirection(reflect(-vd, normal), viewMatrix), wn = inverseTransformDirection(normal, viewMatrix); float fr = pow(1. - clamp(dot(vd, normal), 0., 1.), 4.); vec3 e = mix(vec3(.24, .16, .1), vec3(.92, .86, .76), smoothstep(-.35, .55, rr.y)) * fxE, a = mix(vec3(.3, .21, .14), vec3(.85, .82, .78), wn.y * .5 + .5) * fxE; ${mt ? 'outgoingLight = outgoingLight * .32 + diffuseColor.rgb * e * .8 + e * fr * .3;' : 'outgoingLight += diffuseColor.rgb * a * .6 + e * (.035 + fr * .3);'} }\n`;
+  const hook = (m, key, vs, fs) => { if (m.isMeshPhongMaterial) { fs = [...fs, [OUT, SHINE(m.userData.mt) + OUT]]; key += m.userData.mt ? 'P1' : 'P0'; } m.onBeforeCompile = q => { Object.assign(q.uniforms, U); const rep = (s, l) => l.reduce((a, [k, v]) => a.replace(k, v), s); q.vertexShader = rep(q.vertexShader, vs); q.fragmentShader = rep(q.fragmentShader, fs); }; m.customProgramCacheKey = () => key; return m; };
+  const HEAD = 'uniform float fxT, fxK, fxW, fxL, fxE; uniform sampler2D fxN, fxR; uniform mat4 fxM; uniform vec3 fxS; uniform vec2 fxB;\n', C = '#include <common>', OUT = '#include <output_fragment>';
   // خامات مش بلاستيك: تفاوت بالألوان واللمعة على كل قطعة
   const detail = (m, k) => hook(m, 'fxd' + k,
     [[C, C + '\nvarying vec3 fxP;'], ['#include <begin_vertex>', '#include <begin_vertex>\nfxP = position;']],
     [[C, C + '\n' + HEAD + 'varying vec3 fxP; float fxV;'], ['#include <color_fragment>', '#include <color_fragment>\n{ vec2 u = vec2(fxP.x + fxP.y * .73, fxP.z - fxP.y * .61); fxV = ' + (lite ? 'texture2D(fxN, u * 1.1).r;' : 'texture2D(fxN, u * .55).r * .55 + texture2D(fxN, u * 2.3).g * .45;') + ' diffuseColor.rgb *= ' + (k === 'm' ? '.72 + .56 * fxV' : '.9 + .2 * fxV') + '; }'],
       ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (.88 + .24 * fxV), .06, 1.);']]);
   // حافة ضو خفيفة حوالين الناس بتفصلهم عن الخلفية
+  const shine = m => hook(m, 'fxsh', [], [[C, C + '\n' + HEAD]]);
   const rim = m => hook(m, 'fxrim', [], [[C, C + '\n' + HEAD], [OUT, '{ float r = pow(1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.), 3.2); outgoingLight += r * mix(vec3(.5, .36, .2), vec3(.2, .24, .4), fxL) * (.35 + diffuseColor.rgb); }\n' + OUT]]);
   // أرض بتعكس: البلاط دايماً شوي، والشارع لما ينزل المطر
   const ground = (m, out, k) => hook(m, 'fxg' + out,
@@ -63,7 +69,7 @@ const FX = (() => {
   const SKY = new T3.Color();
   let mir = 0;
   function render(scene, cam, look, lit, hide, near) {
-    const on = ok && st.tier > 1; mir += ((near || st.rain > .05 ? 1 : 0) - mir) * .1; if (mir < .02) mir = 0; U.fxK.value = 0; if (!on) { R.setRenderTarget(null); R.render(scene, cam); return; }
+    const on = ok && st.tier > 1; mir += ((near || st.rain > .05 ? 1 : 0) - mir) * .1; if (mir < .02) mir = 0; U.fxK.value = 0; if (lite) R.toneMappingExposure = lit; if (!on) { R.setRenderTarget(null); R.render(scene, cam); return; }
     const c = R.domElement; size(c.width, c.height); const info = R.info.autoReset; R.info.autoReset = false; R.info.reset();
     if (st.tier > 2 && mir) { // المشهد مقلوب تحت الأرض
       vc.fov = cam.fov; vc.aspect = cam.aspect; vc.near = cam.near; vc.far = cam.far; vc.updateProjectionMatrix(); vc.position.set(cam.position.x, -cam.position.y, cam.position.z); vc.up.set(0, -1, 0); vc.lookAt(look.x, -.7, look.z); vc.updateMatrixWorld();
@@ -121,5 +127,5 @@ const FX = (() => {
       const v = [], seg = (a, b, w) => v.push(a[0] - w, a[1], a[2], a[0] + w, a[1], a[2], b[0] - w * .8, b[1], b[2], a[0] + w, a[1], a[2], b[0] + w * .8, b[1], b[2], b[0] - w * .8, b[1], b[2]); (function br(a, b, w, n) { if (!n) return seg(a, b, w); const d = Math.abs(a[1] - b[1]) * .22, m = [(a[0] + b[0]) / 2 + (Math.random() - .5) * d * 1.6, (a[1] + b[1]) / 2, a[2]]; br(a, m, w, n - 1); br(m, b, w, n - 1); if (n > 2 && Math.random() < .5) br(m, [m[0] + (Math.random() - .5) * d * 5, m[1] - d * 2.2, a[2]], w * .5, n - 2); })([look.x + (Math.random() - .5) * 10, 15, -9], [look.x + (Math.random() - .5) * 12, 0, -9], .05, 6); bolt.geometry.dispose(); bolt.geometry = new T3.BufferGeometry(); bolt.geometry.setAttribute('position', new T3.Float32BufferAttribute(v, 3)); }
     if (bolt) { bl -= dt; bolt.visible = bl > 0 && Math.sin(bl * 90) > -.5; }
   }
-  return { U, st, init, water, detail, rim, ground, cloth, render, smoke, puff, smokeTick, flameTick, rayTick, flag, flagTick, rainTick, get ok() { return ok; } };
+  return { shine, U, st, init, water, detail, rim, ground, cloth, render, smoke, puff, smokeTick, flameTick, rayTick, flag, flagTick, rainTick, get ok() { return ok; } };
 })();
