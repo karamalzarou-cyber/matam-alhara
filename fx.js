@@ -10,12 +10,17 @@ const FX = (() => {
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const a = x / n, b = y / n, i = (y * n + x) * 4; d[i] = 255 * (v(a, b, 4, 1) * .5 + v(a, b, 8, 2) * .28 + v(a, b, 16, 3) * .14 + v(a, b, 32, 4) * .08); d[i + 1] = 255 * (v(a, b, 16, 5) * .45 + v(a, b, 32, 6) * .33 + v(a, b, 64, 7) * .22); d[i + 2] = 255 * v(a, b, 5, 8); d[i + 3] = 255; }
     const t = new T3.DataTexture(d, n, n); t.wrapS = t.wrapT = T3.RepeatWrapping; t.magFilter = T3.LinearFilter; t.minFilter = T3.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   }
+  const lite = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  // الظل على الجوال: 5 قراءات بدل 17
+  if (lite) { const K = T3.ShaderChunk, s = K.shadowmap_pars_fragment, a = s.indexOf('#if defined( SHADOWMAP_TYPE_PCF )'), b = s.indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'); if (a > 0 && b > a) K.shadowmap_pars_fragment = s.slice(0, a) + `#if defined( SHADOWMAP_TYPE_PCF )
+    vec2 px = vec2( 1.1 ) / shadowMapSize; shadow = ( texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( px.x, px.y * .4 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( - px.x, - px.y * .4 ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( - px.x * .4, px.y ), shadowCoord.z ) + texture2DCompare( shadowMap, shadowCoord.xy + vec2( px.x * .4, - px.y ), shadowCoord.z ) ) * .2;
+  ` + s.slice(b); }
   const hook = (m, key, vs, fs) => { m.onBeforeCompile = q => { Object.assign(q.uniforms, U); const rep = (s, l) => l.reduce((a, [k, v]) => a.replace(k, v), s); q.vertexShader = rep(q.vertexShader, vs); q.fragmentShader = rep(q.fragmentShader, fs); }; m.customProgramCacheKey = () => key; return m; };
   const HEAD = 'uniform float fxT, fxK, fxW, fxL; uniform sampler2D fxN, fxR; uniform mat4 fxM; uniform vec3 fxS; uniform vec2 fxB;\n', C = '#include <common>', OUT = '#include <output_fragment>';
   // خامات مش بلاستيك: تفاوت بالألوان واللمعة على كل قطعة
   const detail = (m, k) => hook(m, 'fxd' + k,
     [[C, C + '\nvarying vec3 fxP;'], ['#include <begin_vertex>', '#include <begin_vertex>\nfxP = position;']],
-    [[C, C + '\n' + HEAD + 'varying vec3 fxP; float fxV;'], ['#include <color_fragment>', '#include <color_fragment>\n{ vec2 u = vec2(fxP.x + fxP.y * .73, fxP.z - fxP.y * .61); fxV = texture2D(fxN, u * .55).r * .55 + texture2D(fxN, u * 2.3).g * .45; diffuseColor.rgb *= ' + (k === 'm' ? '.72 + .56 * fxV' : '.9 + .2 * fxV') + '; }'],
+    [[C, C + '\n' + HEAD + 'varying vec3 fxP; float fxV;'], ['#include <color_fragment>', '#include <color_fragment>\n{ vec2 u = vec2(fxP.x + fxP.y * .73, fxP.z - fxP.y * .61); fxV = ' + (lite ? 'texture2D(fxN, u * 1.1).r;' : 'texture2D(fxN, u * .55).r * .55 + texture2D(fxN, u * 2.3).g * .45;') + ' diffuseColor.rgb *= ' + (k === 'm' ? '.72 + .56 * fxV' : '.9 + .2 * fxV') + '; }'],
       ['#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * (.88 + .24 * fxV), .06, 1.);']]);
   // حافة ضو خفيفة حوالين الناس بتفصلهم عن الخلفية
   const rim = m => hook(m, 'fxrim', [], [[C, C + '\n' + HEAD], [OUT, '{ float r = pow(1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.), 3.2); outgoingLight += r * mix(vec3(.5, .36, .2), vec3(.2, .24, .4), fxL) * (.35 + diffuseColor.rgb); }\n' + OUT]]);
@@ -23,10 +28,10 @@ const FX = (() => {
   const ground = (m, out, k) => hook(m, 'fxg' + out,
     [[C, C + '\nuniform mat4 fxM; varying vec4 fxQ; varying vec3 fxP;'], ['#include <project_vertex>', '#include <project_vertex>\n{ vec4 w = modelMatrix * vec4(transformed, 1.); fxP = w.xyz; fxQ = fxM * w; }']],
     [[C, C + '\n' + HEAD + 'varying vec4 fxQ; varying vec3 fxP; float fxWet;'],
-      ['#include <map_fragment>', '#include <map_fragment>\n{ float a = texture2D(fxN, fxP.xz * .037).r, b = texture2D(fxN, fxP.xz * .31).g; diffuseColor.rgb *= .8 + .4 * a + .1 * (b - .5);' + (out ? 'fxWet = fxW * smoothstep(.55, .63, a * .82 + b * .18); diffuseColor.rgb *= 1. - .38 * fxW - .22 * fxWet; }' : 'fxWet = 1.; }')],
-      [OUT, `{ vec3 V = normalize(cameraPosition - fxP); float fr = .3 + .7 * pow(1. - clamp(V.y, 0., 1.), 2.); vec2 bump = ${out ? 'vec2(texture2D(fxN, fxP.xz * 1.7 + fxT * .13).r - .5, texture2D(fxN, fxP.zx * 1.9 - fxT * .11).r - .5) * .035' : '(vec2(texture2D(fxN, fxP.xz * 1.1).g, texture2D(fxN, fxP.zx * 1.3).g) - .5) * .02'};
-        vec2 u = fxQ.xy / fxQ.w * .5 + .5 + bump; vec3 rc = fxS * ${out ? '.5' : '.0'}; if (fxK > 0.) { float e = ${out ? '.0025' : '.006'}; rc = (texture2D(fxR, u).rgb * 2. + texture2D(fxR, u + vec2(e, e)).rgb + texture2D(fxR, u + vec2(-e, e)).rgb + texture2D(fxR, u + vec2(0., -e * 1.6)).rgb) * .2; }
-        ${out ? 'float cl = smoothstep(.42, .66, texture2D(fxN, fxP.xz * .021 + fxT * .004).r); outgoingLight *= 1. - .3 * cl * (1. - fxL); outgoingLight = mix(outgoingLight, rc, clamp((fxWet * .75 + fxW * .12) * fr * 1.4, 0., .7));' : `outgoingLight = outgoingLight * (1. - ${k} * fr * fxK) + rc * ${k} * 1.5 * fr * fxK;`} }\n` + OUT]]);
+      ['#include <map_fragment>', '#include <map_fragment>\n{ float a = texture2D(fxN, fxP.xz * .037).r, b = ' + (lite ? 'a' : 'texture2D(fxN, fxP.xz * .31).g') + '; diffuseColor.rgb *= .8 + .4 * a + .1 * (b - .5);' + (out ? 'fxWet = fxW * smoothstep(.55, .63, a * .82 + b * .18); diffuseColor.rgb *= 1. - .38 * fxW - .22 * fxWet; }' : 'fxWet = 1.; }')],
+      [OUT, out ? `{ ${lite ? '' : 'float cl = smoothstep(.42, .66, texture2D(fxN, fxP.xz * .021 + fxT * .004).r); outgoingLight *= 1. - .3 * cl * (1. - fxL);'}
+        if (fxW > .01) { vec3 V = normalize(cameraPosition - fxP); float fr = .3 + .7 * pow(1. - clamp(V.y, 0., 1.), 2.); vec2 q = vec2(texture2D(fxN, fxP.xz * 1.7 + fxT * .13).r, texture2D(fxN, fxP.zx * 1.9 - fxT * .11).r) - .5; vec3 rc = fxS * (.5 + q.x * .5); if (fxK > 0.) { vec2 u = fxQ.xy / fxQ.w * .5 + .5 + q * .035; rc = mix(rc, (texture2D(fxR, u).rgb + texture2D(fxR, u + vec2(.002, -.003)).rgb) * .5, fxK); }
+        outgoingLight = mix(outgoingLight, rc, clamp((fxWet * .75 + fxW * .12) * fr * 1.4, 0., .7)); } }\n` + OUT : `if (fxK > 0.) { vec3 V = normalize(cameraPosition - fxP); float fr = .3 + .7 * pow(1. - clamp(V.y, 0., 1.), 2.); vec2 u = fxQ.xy / fxQ.w * .5 + .5 + (vec2(texture2D(fxN, fxP.xz * 1.1).g, texture2D(fxN, fxP.zx * 1.3).g) - .5) * .02; vec3 rc = (texture2D(fxR, u + vec2(.005, .004)).rgb + texture2D(fxR, u + vec2(-.005, .004)).rgb + texture2D(fxR, u + vec2(0., -.008)).rgb) * .333; outgoingLight = outgoingLight * (1. - ${k} * fr * fxK) + rc * ${k} * 1.5 * fr * fxK; }\n` + OUT]]);
   // مي: بتتموج وبتعكس اللي فوقها
   const water = () => hook(new T3.MeshStandardMaterial({ color: '#0f3a42', roughness: .12, metalness: 0 }), 'fxwa',
     [[C, C + '\nuniform mat4 fxM; varying vec4 fxQ; varying vec3 fxP;'], ['#include <project_vertex>', '#include <project_vertex>\n{ vec4 w = modelMatrix * vec4(transformed, 1.); fxP = w.xyz; w.y = 0.; fxQ = fxM * w; }']],
@@ -52,16 +57,17 @@ const FX = (() => {
         s = pow(s, vec3(.4545)); s += (fract(sin(dot(gl_FragCoord.xy + tm, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .01; gl_FragColor = vec4(s, 1.); }`);
   }
   const rt = (w, h, o) => new T3.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T3.HalfFloatType, depthBuffer: false, ...o });
-  function size(w, h) { if (w === W && h === H) return; W = w; H = h; [A, B1, B2, C1, C2, RF].forEach(x => x && x.dispose()); A = rt(w, h, { depthBuffer: true, stencilBuffer: true, samples: 4 }); B1 = rt(w / 4, h / 4); B2 = rt(w / 4, h / 4); C1 = rt(w / 12, h / 12); C2 = rt(w / 12, h / 12); RF = rt(w * .5, h * .5, { depthBuffer: true, stencilBuffer: true }); }
+  function size(w, h) { if (w === W && h === H) return; W = w; H = h; [A, B1, B2, C1, C2, RF].forEach(x => x && x.dispose()); A = rt(w, h, { depthBuffer: true, stencilBuffer: true, samples: lite ? 2 : 4 }); B1 = rt(w / 4, h / 4); B2 = rt(w / 4, h / 4); C1 = rt(w / 12, h / 12); C2 = rt(w / 12, h / 12); RF = rt(w * .4, h * .4, { depthBuffer: true, stencilBuffer: true }); }
   const pass = (m, to, src, px, py) => { tri.material = m; if (src) { m.uniforms.t.value = src.texture; m.uniforms.p.value.set(px / src.width, py / src.height); } R.setRenderTarget(to); R.render(q3, oc); };
   let fno = 0;
-  const SKY = new T3.Color(), lite = window.matchMedia && matchMedia('(pointer: coarse)').matches; // على الجوال الانعكاس بيتحدث إطار وإطار
-  function render(scene, cam, look, lit, hide) {
-    const on = ok && st.tier > 1; U.fxK.value = 0; if (!on) { R.setRenderTarget(null); R.render(scene, cam); return; }
+  const SKY = new T3.Color();
+  let mir = 0;
+  function render(scene, cam, look, lit, hide, near) {
+    const on = ok && st.tier > 1; mir += ((near || st.rain > .05 ? 1 : 0) - mir) * .1; if (mir < .02) mir = 0; U.fxK.value = 0; if (!on) { R.setRenderTarget(null); R.render(scene, cam); return; }
     const c = R.domElement; size(c.width, c.height); const info = R.info.autoReset; R.info.autoReset = false; R.info.reset();
-    if (st.tier > 2) { // المشهد مقلوب تحت الأرض
+    if (st.tier > 2 && mir) { // المشهد مقلوب تحت الأرض
       vc.fov = cam.fov; vc.aspect = cam.aspect; vc.near = cam.near; vc.far = cam.far; vc.updateProjectionMatrix(); vc.position.set(cam.position.x, -cam.position.y, cam.position.z); vc.up.set(0, -1, 0); vc.lookAt(look.x, -.7, look.z); vc.updateMatrixWorld();
-      const lazy = lite && fno % 2 && U.fxR.value !== NO; if (!lazy) { const bg = scene.background; scene.background = SKY.copy(U.fxS.value); U.fxR.value = NO; hide.forEach(o => { o.fxv = o.visible; o.visible = false; }); R.setRenderTarget(RF); R.render(scene, vc); hide.forEach(o => { o.visible = o.fxv; }); U.fxM.value.multiplyMatrices(vc.projectionMatrix, vc.matrixWorldInverse); U.fxR.value = RF.texture; scene.background = bg; } U.fxK.value = 1;
+      const bg = scene.background; scene.background = SKY.copy(U.fxS.value); U.fxR.value = NO; hide.forEach(o => { o.fxv = o.visible; o.visible = false; }); R.setRenderTarget(RF); R.render(scene, vc); hide.forEach(o => { o.visible = o.fxv; }); U.fxM.value.multiplyMatrices(vc.projectionMatrix, vc.matrixWorldInverse); U.fxR.value = RF.texture; scene.background = bg; U.fxK.value = mir;
     }
     R.setRenderTarget(A); R.render(scene, cam); const calls = R.info.render.calls, tris = R.info.render.triangles;
     pass(mB, B1, A, 1, 1); pass(mK, B2, B1, 1, 0); pass(mK, B1, B2, 0, 1); pass(mB, C1, B1, 1, 1); pass(mK, C2, C1, 1, 0); pass(mK, C1, C2, 0, 1); pass(mK, C2, C1, 1.8, 0); pass(mK, C1, C2, 0, 1.8);

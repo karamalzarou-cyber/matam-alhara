@@ -490,7 +490,7 @@ const View = (() => {
     scene = new T3.Scene(); scene.environment = init.env; scene.background = new T3.Color(DAY.b); scene.fog = new T3.Fog(DAY.b, 26, 48);
     hemi = new T3.HemisphereLight('#fff', '#888', .6); sun = new T3.DirectionalLight('#fff', 2.4); scene.add(hemi, sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(lite ? 1536 : 2048, lite ? 1536 : 2048); { const c = sun.shadow.camera, e = lite ? 18 : 14; c.left = -e; c.right = e; c.top = e; c.bottom = -e; } sun.shadow.camera.far = 50; sun.shadow.bias = -.0005; sun.shadow.normalBias = .025; sun.shadow.radius = 3;
     for (let i = 0; i < (lite ? 3 : 5); i++) { const p = new T3.PointLight('#ffb468', 0, lite ? 14 : 11, 1.5); pts.push(p); scene.add(p); }
-    scene.add(FX.smoke()); cam = new T3.PerspectiveCamera(32, 1, 1, 90); resize(); Screen.on(resize); ready = true;
+    scene.add(FX.smoke()); cam = new T3.PerspectiveCamera(32, 1, 2, 52); resize(); Screen.on(resize); ready = true;
   }
   // ---- ترتيب المكان: مربعات خضرا وحمرا، والغرض اللي عم ينتقل ----
   let pl = null, cells, cellK = '', foot, ghost, ghostK = ''; const GREEN = new T3.Color('#35c24a'), RED = new T3.Color('#e0301e');
@@ -537,17 +537,19 @@ const View = (() => {
   let camK = 1, fno = 0, ready = false, zoomK = 1;
   let vw, vh, dpr, odpr, slow = 0;
   // الوضوح ما بينزل عن حد معيّن أبداً. إذا الجوال تعب، بنخفف المؤثرات أول، وإذا ما فرق التخفيف بيرجع كل إشي
-  const TOP = 2, LOW = 1.6; let qmax = TOP, was = 0, undo = null, hold = 0, odd = 0;
-  const fresh = () => { slow = .016; was = 0; undo = null; hold = 0; odd = 0; frame.q = 0; qmax = TOP; if (sun && !gfx) { FX.st.tier = 3; sun.castShadow = true; } if (cam) resize(); };
+  const TOP = lite ? 1.75 : 2, LOW = lite ? 1.5 : 1.6, FULL = lite ? 2 : 3; let qmax = TOP, was = 0, hold = 0, odd = 0;
+  const fresh = () => { slow = .016; was = 0; odd = 0; frame.q = 0; qmax = TOP; if (cam) resize(); };
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { fresh(); [250, 1000, 2500].forEach(ms => setTimeout(() => { if (cam && (vw !== Screen.w || vh !== Screen.h)) resize(); }, ms)); } }); addEventListener('pageshow', () => fresh());
   function adapt(dt, t) {
     if (dt > .12 && odd < 12) { odd++; return; } if (dt <= .12) odd = 0; slow = slow * .96 + dt * .04; if (t - (frame.q || (frame.q = t + 5)) < 2.5) return; frame.q = t; const lim = lite ? .026 : .03;
-    if (undo && slow < .045 && slow > was * .9) { undo(); undo = null; hold = t + 60; slow = .016; frame.q = t + 1; return; } undo = null; if (slow < lim || t < hold) return; was = slow; const go = (f, u) => { f(); undo = u; slow = .016; frame.q = t + 1.5; };
-    if (!gfx && FX.st.tier > 1) go(() => FX.st.tier--, () => FX.st.tier++); else if (qmax > LOW) go(() => { qmax = LOW; resize(); }, () => { qmax = TOP; resize(); }); else if (sun.castShadow && !gfx) go(() => { sun.castShadow = false; }, () => { sun.castShadow = true; });
+    const low = (gfx || FX.st.tier < 2) && qmax === LOW && (gfx || !sun.castShadow);
+    if (slow < lim) { was = 0; return; } if (t < hold && slow < .042) return; if (!was) was = slow;
+    if (low) { if (slow > was * .88 && slow < .037) { if (!gfx) { FX.st.tier = FULL; sun.castShadow = true; } qmax = TOP; resize(); } was = 0; hold = t + 120; slow = .016; return; } // التخفيف ما فرق: الجوال نفسه محدد السرعة، فبنرجّع كل إشي
+    slow = .016; frame.q = t + 1.2; if (!gfx && FX.st.tier > 1 && (FX.st.tier > 2 || qmax === LOW)) FX.st.tier--; else if (qmax > LOW) { qmax = LOW; resize(); } else if (!gfx) sun.castShadow = false;
   }
   // شكل اللعبة: 0 تلقائي، 1 خفيف، 3 سينمائي
-  let gfx = 0; const setGfx = v => { gfx = v; FX.st.tier = v || 3; fresh(); try { localStorage.setItem('hara-gfx', v); } catch { } };
-  try { gfx = +localStorage.getItem('hara-gfx') || 0; FX.st.tier = gfx || 3; } catch { }
+  let gfx = 0; const setGfx = v => { gfx = v; FX.st.tier = v || FULL; hold = 0; if (sun) sun.castShadow = true; fresh(); try { localStorage.setItem('hara-gfx', v); } catch { } };
+  try { gfx = +localStorage.getItem('hara-gfx') || 0; FX.st.tier = gfx || FULL; } catch { FX.st.tier = FULL; }
   const hidden = () => { const l = []; for (const o of [cells, foot, ghost]) o && l.push(o); return l; };
   let flagged = 0; const rainy = s => s.d % 4 === 0 && s.ph === 1 && s.tm < DAY_LEN * .72 && s.tm > DAY_LEN * .12 ? 1 : 0;
   function cine(s, t, dt) {
@@ -559,7 +561,7 @@ const View = (() => {
     if (!flagged) { flagged = 1; const tx = cvTex(256, 160, (g, w, h) => { g.fillStyle = '#8e1f2a'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0b354'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#e8c06a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '74px Lalezar, Tahoma, sans-serif'; g.fillText('الحارة', w / 2, h / 2 + 6); }); for (let i = 0; i < 2; i++) FX.flag(scene, 0, 2.6, i, tx); }
     FX.flagTick(dt, [[6.14, 2.62, l.D + .15], [9.64, 2.62, l.D + .15]], Object.values(ppl).map(p => p.o.position)); FX.rainTick(scene, look, rainy(s), l, dt, () => setTimeout(() => Sound.play('thunder'), 500));
   }
-  function resize() { vw = Screen.w; vh = Screen.h; dpr = Math.min(qmax, devicePixelRatio || 1); R.setPixelRatio(dpr); R.setSize(vw, vh, false); odpr = Math.min(3, devicePixelRatio || 1); ov.width = vw * odpr; ov.height = vh * odpr; cam.aspect = vw / vh; cam.updateProjectionMatrix(); }
+  function resize() { vw = Screen.w; vh = Screen.h; dpr = Math.min(qmax, devicePixelRatio || 1); R.setPixelRatio(dpr); R.setSize(vw, vh, false); odpr = Math.min(2, devicePixelRatio || 1); ov.width = vw * odpr; ov.height = vh * odpr; cam.aspect = vw / vh; cam.updateProjectionMatrix(); }
 
   // ---- كيانات متحركة ----
   const ppl = {}, gst = {}, slotM = {}, cm = [], v3 = new T3.Vector3(), look = new T3.Vector3(9, 0, 4), floats = []; let lastE = -1;
@@ -635,9 +637,10 @@ const View = (() => {
     daylight(s, t, dt); fno++;
     // كاميرا
     const l = layout(s.L), tall = vh > vw, m = players.find(p => p.id === me) || { x: l.W / 2, z: l.D / 2 };
-    const drv = s.u[2] && s.tr.d === me; camK += ((pl ? 1.25 : drv ? 1.3 : 1) - camK) * Math.min(1, dt * 2); const dist = (tall ? 16 : 13) * zoomK * camK, outd = m.z > l.D - .1, hw = tall ? 1.7 : 4.5; let tx = Math.max(Math.min(hw, l.W / 2), Math.min(Math.max(l.W - hw + 1, l.W / 2), m.x)), tz = Math.max(tall ? 3 : 2.5, Math.min(l.D - (tall ? 2 : 3), m.z)); if (outd) { tx = Math.max(-31, Math.min(l.W + 34, m.x + (drv && m.mv ? Math.sin(m.r) * 3 : 0))); tz = m.z < l.D + 4 ? Math.min(l.D + 2.5, m.z - .8) : m.z - 1.6; } else if (m.x < 0 || m.x > l.W) { tx = m.x; tz = l.D - .6; } v3.set(tx, 0, tz); if (pl) look.set(pl.cx, 0, pl.cz); else look.lerp(v3, Math.min(1, dt * 4));
+    const drv = s.u[2] && s.tr.d === me; camK += ((pl ? 1.25 : drv ? 1.3 : 1) - camK) * Math.min(1, dt * 2); const dist = (tall ? 14.2 : 11.3) * zoomK * camK, outd = m.z > l.D - .1, hw = tall ? 1.5 : 3.9; let tx = Math.max(Math.min(hw, l.W / 2), Math.min(Math.max(l.W - hw + 1, l.W / 2), m.x)), tz = Math.max(tall ? 3 : 2.5, Math.min(l.D - (tall ? 2 : 3), m.z)); if (outd) { tx = Math.max(-31, Math.min(l.W + 34, m.x + (drv && m.mv ? Math.sin(m.r) * 3 : 0))); tz = m.z < l.D + 4 ? Math.min(l.D + 2.5, m.z - .8) : m.z - 1.6; } else if (m.x < 0 || m.x > l.W) { tx = m.x; tz = l.D - .6; } v3.set(tx, 0, tz); if (pl) look.set(pl.cx, 0, pl.cz); else look.lerp(v3, Math.min(1, dt * 4));
     cam.position.set(look.x + Math.sin(YAW) * dist * .62, dist * .8, look.z + Math.cos(YAW) * dist * .62); cam.lookAt(look.x, .7, look.z); cam.updateMatrixWorld();
-    FX.render(scene, cam, look, lit, hidden()); overlay(s, players, me, dt, t, focus, l, guide);
+    const warm = []; if (!frame.warm) { frame.warm = 1; world.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; warm.push(o); } }); } // أول إطار بيجهّز الشارع كله، عشان ما يعلّق أول ما تطلعوا
+    FX.render(scene, cam, look, lit, hidden(), look.z < l.D + 1); for (const o of warm) o.frustumCulled = true; overlay(s, players, me, dt, t, focus, l, guide);
   }
 
   // ---- طبقة الفقاعات ----
